@@ -173,11 +173,11 @@ try {
     const methods = [
       ['逐字键入后按 Tab', async () => { await page.click('#veSbp'); await page.keyboard.type('130/80'); await page.keyboard.press('Tab'); }],
       ['逐字键入后直接点保存（不先离开）', null],
-      ['Ctrl+V 粘贴 130/80', async () => { await page.evaluate(() => navigator.clipboard.writeText('130/80')); await page.click('#veSbp'); await page.keyboard.press('Control+V'); }],
-      ['Ctrl+V 粘贴带前后空格', async () => { await page.evaluate(() => navigator.clipboard.writeText('  130/80 ')); await page.click('#veSbp'); await page.keyboard.press('Control+V'); }],
-      ['Ctrl+V 粘贴全角', async () => { await page.evaluate(() => navigator.clipboard.writeText('１３０／８０')); await page.click('#veSbp'); await page.keyboard.press('Control+V'); }],
-      ['Ctrl+V 粘贴带 mmHg', async () => { await page.evaluate(() => navigator.clipboard.writeText('130/80 mmHg')); await page.click('#veSbp'); await page.keyboard.press('Control+V'); }],
-      ['Ctrl+V 粘贴到舒张压栏', async () => { await page.evaluate(() => navigator.clipboard.writeText('130/80')); await page.click('#veDbp'); await page.keyboard.press('Control+V'); }],
+      ['系统快捷键粘贴 130/80', async () => { await page.evaluate(() => navigator.clipboard.writeText('130/80')); await page.click('#veSbp'); await page.keyboard.press('ControlOrMeta+v'); }],
+      ['系统快捷键粘贴带前后空格', async () => { await page.evaluate(() => navigator.clipboard.writeText('  130/80 ')); await page.click('#veSbp'); await page.keyboard.press('ControlOrMeta+v'); }],
+      ['系统快捷键粘贴全角', async () => { await page.evaluate(() => navigator.clipboard.writeText('１３０／８０')); await page.click('#veSbp'); await page.keyboard.press('ControlOrMeta+v'); }],
+      ['系统快捷键粘贴带 mmHg', async () => { await page.evaluate(() => navigator.clipboard.writeText('130/80 mmHg')); await page.click('#veSbp'); await page.keyboard.press('ControlOrMeta+v'); }],
+      ['系统快捷键粘贴到舒张压栏', async () => { await page.evaluate(() => navigator.clipboard.writeText('130/80')); await page.click('#veDbp'); await page.keyboard.press('ControlOrMeta+v'); }],
       ['输入法/剪贴板建议一次插入（insertText）', async () => { await page.click('#veSbp'); await page.keyboard.insertText('130/80'); }],
       ['execCommand 插入', async () => { await page.click('#veSbp'); await page.evaluate(() => document.execCommand('insertText', false, '130/80')); }],
     ];
@@ -214,7 +214,7 @@ try {
       await openVisit(page);
       await page.evaluate(t => navigator.clipboard.writeText(t), bad);
       await page.click('#veSbp');
-      await page.keyboard.press('Control+V');
+      await page.keyboard.press('ControlOrMeta+v');
       await page.keyboard.press('Tab');
       const s = await fieldState(page);
       assert.equal(s.sbp, bad, '非法写法不被静默改写');

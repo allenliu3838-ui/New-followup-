@@ -1,0 +1,37 @@
+#selfResearch{--sea:#07695e;color:#173d42;border:1px solid #cddfdc;border-radius:17px;background:#fff;overflow:hidden;margin:20px 0;scroll-margin-top:96px;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+#selfResearch *{box-sizing:border-box}
+#selfResearch .rg-top,#selfResearch .rg-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#selfResearch .rg-top{padding:17px 23px;background:#103e43;color:white}
+#selfResearch .rg-top strong{font-size:19px}
+#selfResearch .rg-top span{font-size:13px;color:#b2e1dc}
+#selfResearch .rg-top a{margin-left:auto;font-size:14px;color:#adf0db;text-decoration:none}
+#selfResearch .rg-tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #dee9e8}
+#selfResearch button,#selfResearch select{cursor:pointer;background:white;color:#31575a;border:1px solid #c5dbd7;border-radius:9px;font:inherit;font-weight:600;padding:10px 17px;min-height:44px;margin:0;width:auto;box-shadow:none}
+#selfResearch button:disabled{cursor:default;opacity:.5}
+#selfResearch .rg-tabs button{border:none;border-radius:0;border-bottom:3px solid transparent;padding:14px 2px;background:#f6f9f8}
+#selfResearch .rg-tabs button[aria-current=step]{border-bottom-color:var(--sea);background:#e7f5ef;color:var(--sea)}
+#selfResearch i{font:600 13px/1.5 ui-monospace,monospace;opacity:.75;margin-right:7px}
+#selfResearch .rg-body{padding:24px}
+#selfResearch .rg-body h3{font-size:22px;letter-spacing:0;color:#12383e;line-height:1.4;margin:0 0 7px}
+#selfResearch .rg-body p{color:#476569;margin:5px 0 14px;max-width:54em}
+#selfResearch .rg-body label{font:inherit;color:#35585b;display:block;margin:17px 0}
+#selfResearch select{margin-left:8px;max-width:96%;font-weight:500}
+#selfResearch .rg-actions{margin-top:20px}
+#selfResearch .rg-main{background:var(--sea);border-color:var(--sea);color:white}
+#selfResearch button:hover:enabled{box-shadow:inset 0 0 0 2px #6bb4a6}
+#selfResearch .rg-body .rg-help,#selfResearch .rg-msg:not(:empty){font-size:14px;color:#88521f;background:#fff5df;padding:8px 12px;border-radius:7px;margin-top:12px}
+@media(max-width:640px){#selfResearch{font-size:14px}#selfResearch .rg-top,#selfResearch .rg-body{padding:15px}#selfResearch .rg-body h3{font-size:19px}#selfResearch .rg-top a{margin:0;font-size:13px}#selfResearch .rg-tabs i{display:block;margin:0}#selfResearch .rg-tabs button{font-size:13px;padding:10px 0}#selfResearch .rg-actions button{padding:9px 12px}#selfResearch select{padding:8px;margin:3px}}
+#selfResearch{margin:0 0 12px;padding:0;scroll-margin-top:120px}
+#selfResearch[hidden],#workspaceNav #researchNav[hidden]{display:none}
+#selfResearch>summary{padding:10px 16px;margin:0;cursor:pointer;color:#095f56;font-size:15px;background:#f4faf9}
+#selfResearch>summary span{color:#547272;font-size:13px;font-weight:400;margin-left:18px}
+#selfResearch .rg-fields{margin:6px 0 16px;font-size:14px}
+#selfResearch .rg-fields summary{cursor:pointer;font-weight:600;color:#156a65}
+#selfResearch .rg-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+#selfResearch .rg-metrics:has(>div):before{display:none}
+#selfResearch .rg-metrics:not(:has(>div)){display:block}
+#selfResearch .rg-metrics div{background:#f3f8f8;padding:12px;color:#4e6a71;font-size:13px;border-radius:8px}
+#selfResearch .rg-metrics b{display:block;font-size:23px;color:#143d46;font-variant-numeric:tabular-nums}
+#selfResearch .rg-body .rg-foot{font-size:13px;margin-top:10px}
+#selfResearch :focus-visible{outline:3px solid #10879a;outline-offset:-3px}
+@media(max-width:640px){#selfResearch>summary span{display:none}#selfResearch .rg-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#selfResearch .rg-body{padding:14px}}

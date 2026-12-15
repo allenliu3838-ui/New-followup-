@@ -1,0 +1,611 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'none';frame-src 'self' about:;img-src 'self' data:;style-src 'unsafe-inline';script-src 'unsafe-inline';object-src 'none';base-uri 'none';form-action 'none'">
+<title>肾域·科研｜自助科研练习</title><style>:root{
+  --bg:#f5f7fb;
+  --card:#ffffff;
+  --text:#0f172a;
+  --muted:#64748b;
+  --border:rgba(15,23,42,.10);
+  --brand:#2f6feb;
+  --brand2:#1d4ed8;
+  --ok:#22c55e;
+  --warn:#f59e0b;
+  --bad:#ef4444;
+  --shadow:0 10px 30px rgba(2,8,23,.06);
+  --radius:18px;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Liberation Sans", "Apple Color Emoji","Segoe UI Emoji"; color:var(--text); background:var(--bg);}
+a{color:var(--brand); text-decoration:none;}
+a:hover{text-decoration:underline;}
+.container{max-width:1100px;margin:0 auto;padding:22px;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 18px;}
+.card + .card{margin-top:14px;}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand img{width:64px;height:64px;border-radius:14px;object-fit:cover;border:1px solid var(--border);}
+.brand-title{margin:0;font-size:22px;letter-spacing:.2px;}
+.brand-sub{margin-top:4px;color:var(--muted);font-size:13px;}
+.hr{height:1px;background:rgba(15,23,42,.08);margin:14px 0;}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:8px;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:rgba(2,6,23,.02);}
+.badge.ok{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.25);color:#14532d;}
+.badge.warn{background:rgba(217,119,6,.10);border-color:rgba(217,119,6,.25);color:#7c2d12;}
+.badge.bad{background:rgba(220,38,38,.10);border-color:rgba(220,38,38,.25);color:#7f1d1d;}
+
+.warnbox{background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.25);border-radius:14px;padding:10px 12px;color:#7c2d12;font-size:13px;line-height:1.45;}
+.infobox{background:rgba(37,99,235,.06);border:1px solid rgba(37,99,235,.18);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.5;}
+.okbox{background:rgba(22,163,74,.07);border:1px solid rgba(22,163,74,.20);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.5;color:#14532d;}
+
+.row{display:flex;gap:12px;flex-wrap:wrap;}
+.col{flex:1 1 280px;min-width:260px;}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 6px;}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:12px;border:1px solid rgba(15,23,42,.14);background:#fff;font-size:14px;outline:none;}
+input:focus,select:focus,textarea:focus{border-color:rgba(37,99,235,.5);box-shadow:0 0 0 4px rgba(37,99,235,.12);}
+textarea{min-height:90px;resize:vertical;}
+
+.btnbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+.btn{appearance:none;border:1px solid rgba(15,23,42,.14);background:#fff;color:var(--text);padding:10px 12px;border-radius:12px;cursor:pointer;font-size:14px;display:inline-flex;align-items:center;gap:8px;}
+.btn:hover{border-color:rgba(37,99,235,.35);}
+.btn.primary{background:linear-gradient(90deg,var(--brand),var(--brand2));border-color:transparent;color:#fff;}
+.btn.primary:hover{filter:brightness(.98);}
+.btn.danger{background:rgba(220,38,38,.10);border-color:rgba(220,38,38,.25);color:#7f1d1d;}
+.btn.small{padding:7px 10px;border-radius:10px;font-size:13px;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+
+.table{width:100%;border-collapse:separate;border-spacing:0;margin-top:10px;}
+.table th,.table td{padding:10px 10px;border-bottom:1px solid rgba(15,23,42,.08);font-size:13px;text-align:left;vertical-align:top;}
+.table th{color:var(--muted);font-weight:600;background:rgba(2,6,23,.02);}
+.table tr:hover td{background:rgba(2,6,23,.015);}
+.kv{display:grid;grid-template-columns:160px 1fr;gap:8px 14px;font-size:13px;margin-top:8px;}
+.kv div:nth-child(odd){color:var(--muted)}
+
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.pill{font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid rgba(15,23,42,.12);background:rgba(2,6,23,.02);cursor:pointer;}
+.pill.active{border-color:rgba(37,99,235,.45);background:rgba(37,99,235,.07);color:#1d4ed8;}
+
+.toast{position:fixed;right:16px;bottom:16px;z-index:9999;display:flex;flex-direction:column;gap:10px;}
+.toast .t{background:#0b1220;color:#fff;border:1px solid rgba(255,255,255,.12);padding:10px 12px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.22);font-size:13px;max-width:360px;}
+code{background:rgba(2,6,23,.06);padding:2px 6px;border-radius:8px;font-size:12px;}
+
+
+/* marketing + pricing sections */
+.pricing-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+@media (max-width: 980px){.pricing-grid{grid-template-columns:1fr;}}
+.price-card{border:1px solid rgba(15,23,42,.10);border-radius:14px;padding:12px;background:#fff;position:relative;}
+.price-card.recommended{border:2px solid #2f6feb;}
+.price-card.recommended::before{content:'推荐';position:absolute;top:-12px;right:20px;background:#2f6feb;color:#fff;padding:2px 12px;border-radius:999px;font-size:12px;font-weight:600;}
+.price-title{font-weight:800;margin-bottom:6px;}
+.price-main{font-size:22px;font-weight:900;margin-bottom:4px;}
+
+
+/* data-entry unit controls */
+.inline-field{display:flex;gap:8px;align-items:center;}
+.inline-field input{flex:1 1 auto;}
+.inline-field select{width:120px;flex:0 0 120px;}
+
+
+.value-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+@media (max-width: 980px){.value-grid{grid-template-columns:1fr;}}
+.value-card{border:1px solid rgba(15,23,42,.10);border-radius:14px;padding:12px;background:rgba(47,111,235,.03);transition:transform .2s,box-shadow .2s;}
+.value-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.08);}
+
+
+details.faq{border:1px solid rgba(15,23,42,.10);border-radius:12px;padding:10px 12px;background:#fff;margin-top:8px;}
+details.faq summary{cursor:pointer;font-weight:700;}
+details.faq .small{margin-top:8px;line-height:1.5;}
+.site-footer{text-align:center;padding:18px 0 10px;font-size:12px;color:var(--muted);}
+.site-footer a{color:var(--muted);text-decoration:none;}
+.site-footer a:hover{text-decoration:underline;}
+
+.hero-lite{border:1px solid rgba(37,99,235,.16);border-radius:14px;padding:14px;background:rgba(37,99,235,.04);}
+.compact-card{border:1px solid rgba(15,23,42,.10);border-radius:14px;padding:12px;background:#fff;}
+.project-card .pill{cursor:default;}
+
+/* collaboration projects grid */
+.projects-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+@media (max-width:720px){.projects-grid{grid-template-columns:1fr;}}
+
+/* project status badge */
+.proj-status{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;margin-bottom:6px;letter-spacing:.2px;}
+.proj-status.ok{background:rgba(22,163,74,.12);color:#15803d;border:1px solid rgba(22,163,74,.25);}
+.proj-status.lead{background:rgba(37,99,235,.10);color:#1d4ed8;border:1px solid rgba(37,99,235,.25);}
+
+/* filter tabs */
+.filter-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px;}
+.filter-tab{padding:5px 14px;border-radius:999px;border:1px solid rgba(15,23,42,.14);background:#fff;font-size:13px;cursor:pointer;color:var(--text);appearance:none;}
+.filter-tab:hover{border-color:rgba(37,99,235,.35);}
+.filter-tab.active{background:var(--brand);color:#fff;border-color:transparent;}
+
+/* copy email chip */
+.copy-email{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);cursor:pointer;border:1px solid var(--border);border-radius:8px;padding:3px 8px;background:#fff;margin-top:6px;}
+.copy-email:hover{border-color:rgba(37,99,235,.35);color:var(--brand);}
+
+/* ── 科研工作台：项目概览、随访看板与对话框（staff） ── */
+[hidden]{display:none!important;}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+.ws-section{border-top:1px solid rgba(15,23,42,.08);margin-top:16px;padding-top:14px;}
+.ws-section.is-first{border-top:0;margin-top:0;padding-top:0;}
+.ws-section h2{margin:0 0 6px;font-size:18px;}
+.ws-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin-bottom:4px;}
+.ws-section-head h2{margin:0;}
+.ws-access{margin:8px 0 0;font-size:13px;color:#1e3a5f;}
+.ws-fold{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#fff;margin-top:10px;}
+.ws-fold>summary{cursor:pointer;font-weight:700;font-size:14px;}
+.ws-fold[open]>summary{margin-bottom:6px;}
+.ws-account-summary{cursor:pointer;font-weight:700;font-size:15px;}
+.fu-h3{margin:14px 0 6px;font-size:15px;}
+.fu-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px;}
+.ws-folds{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:10px;}
+.ws-folds>.ws-fold{flex:1 1 240px;margin-top:0;}
+.ws-folds>.ws-fold[open]{flex-basis:100%;}
+.fu-tile-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:4px 16px;}
+.fu-tile-group{margin-top:8px;}
+.fu-tile-group h3{margin:0 0 6px;font-size:13px;color:var(--muted);font-weight:600;}
+.fu-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.fu-tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:#fff;color:var(--text);font:inherit;text-align:left;min-height:68px;}
+button.fu-tile{cursor:pointer;}
+button.fu-tile:hover{border-color:rgba(37,99,235,.4);background:rgba(37,99,235,.03);}
+.fu-tile-num{font-size:24px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;}
+.fu-tile-label{font-size:12px;color:var(--muted);}
+.fu-tile-hint{font-size:11px;color:var(--muted);}
+.fu-tile.tone-bad{border-color:rgba(220,38,38,.35);}
+.fu-tile.tone-bad .fu-tile-num{color:#b91c1c;}
+.fu-tile.tone-warn{border-color:rgba(217,119,6,.35);}
+.fu-tile.tone-warn .fu-tile-num{color:#b45309;}
+.fu-overview-note{margin:10px 0 0;line-height:1.6;}
+.fu-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:10px 0 4px;}
+.fu-filters{display:flex;gap:6px;flex-wrap:wrap;}
+.fu-filter{appearance:none;font:inherit;font-size:13px;padding:5px 11px;border-radius:999px;border:1px solid rgba(15,23,42,.16);background:#fff;color:var(--text);cursor:pointer;}
+.fu-filter:hover{border-color:rgba(37,99,235,.4);}
+.fu-filter[aria-pressed="true"]{background:#1d4ed8;border-color:#1d4ed8;color:#fff;}
+.fu-filter-count{font-variant-numeric:tabular-nums;opacity:.8;}
+.fu-consent-filter{display:inline-flex;align-items:center;gap:6px;margin:8px 0 0;font-size:13px;color:var(--text);}
+.fu-consent-filter select{width:auto;padding:5px 8px;font-size:13px;}
+.fu-search{min-width:200px;flex:0 1 260px;}
+.fu-search label{margin-top:0;}
+.fu-table-wrap{overflow-x:auto;max-width:100%;}
+.fu-table-wrap .table{display:table;}
+.fu-board-table th,.fu-board-table td{padding:9px 8px;}
+.fu-board-table th[scope="row"]{font-weight:700;color:var(--text);background:none;white-space:normal;overflow-wrap:anywhere;word-break:break-word;max-width:14rem;}
+.fu-board-table .fu-date{white-space:nowrap;}
+.fu-board-table td.fu-actions{min-width:250px;}
+.fu-board-table td.fu-actions .btn{margin:0 4px 4px 0;padding:5px 9px;font-size:12.5px;}
+.fu-num{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.fu-sub{display:block;font-size:12px;color:var(--muted);}
+.fu-sub.is-bad{color:#b91c1c;}
+.fu-badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap;}
+.fu-badge.tone-bad{background:#fee2e2;color:#991b1b;}
+.fu-badge.tone-warn{background:#fef3c7;color:#92400e;}
+.fu-badge.tone-ok{background:#dcfce7;color:#166534;}
+.fu-badge.tone-info{background:#dbeafe;color:#1e40af;}
+.fu-badge.tone-muted{background:#e2e8f0;color:#334155;}
+.fu-modal-overlay{position:fixed;inset:0;z-index:9000;background:rgba(16,45,70,.62);display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto;}
+.fu-modal{background:#fff;color:var(--text);border-radius:16px;width:100%;max-width:720px;padding:20px 22px;box-shadow:0 20px 50px rgba(2,8,23,.3);}
+.fu-modal.is-wide{max-width:900px;}
+.fu-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.fu-modal-head h2{margin:0 0 6px;font-size:19px;}
+.fu-modal-close{appearance:none;border:1px solid var(--border);background:#fff;border-radius:10px;width:36px;height:36px;font-size:20px;line-height:1;cursor:pointer;color:var(--muted);flex:0 0 auto;}
+.fu-fieldset{border:1px solid var(--border);border-radius:12px;padding:8px 12px 12px;margin:12px 0 0;}
+.fu-fieldset legend{font-weight:700;font-size:14px;padding:0 4px;}
+.fu-check label{display:flex;align-items:center;gap:6px;margin-top:34px;font-size:13px;color:var(--text);}
+.fu-check input{width:auto;}
+.fu-context{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(37,99,235,.05);color:#1e3a5f;line-height:1.6;}
+.fu-context:empty{display:none;}
+.fu-warn-line{color:#92400e;}
+.fu-bulkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:8px 12px;border:1px solid var(--border);border-radius:12px;background:#f8fafc;}
+.fu-bulkbar[hidden]{display:none;}
+.fu-board-table .fu-select{width:34px;text-align:center;}
+.fu-board-table .fu-select input{width:18px;height:18px;margin:0;}
+.fu-board-table tr[data-selected="1"]{background:#eff6ff;}
+.fu-board-table td.fu-link-warn{color:#92400e;font-weight:700;}
+.fu-board-table td.fu-link-warn .fu-sub{color:#92400e;font-weight:400;white-space:normal;}
+.fu-radio label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text);margin:4px 0;}
+.fu-radio input{width:auto;}
+.fu-hint{min-height:18px;margin-top:4px;color:#185886;}
+.fu-hint[data-tone="error"]{color:#b91c1c;}
+#snapshotOut[data-tone="error"]{background:#fef2f2;border-color:#fecaca;color:#991b1b;}
+#snapshotOut[data-tone="ok"]{background:#f0fdf4;border-color:#bbf7d0;color:#14532d;}
+.fu-invalid{border-color:#dc2626!important;}
+.fu-feedback{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.6;}
+.fu-feedback:empty{display:none;}
+.fu-feedback ul{margin:4px 0 0;padding-left:20px;}
+.fu-feedback[data-tone="error"]{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;}
+.fu-feedback[data-tone="ok"]{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;}
+.fu-feedback[data-tone="info"]{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;}
+.fu-onetime{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(22,163,74,.3);background:#f0fdf4;font-size:13px;}
+.fu-onetime p{margin:0 0 8px;}
+.fu-onetime input{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;}
+.fu-onetime textarea{min-height:64px;font-size:13px;background:#fff;}
+.fu-revoke{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(220,38,38,.25);background:#fff7f7;}
+@media (max-width:680px){
+  .fu-table-wrap .fu-board-table,.fu-table-wrap .fu-board-table tbody{display:block;}
+  .fu-table-wrap .fu-board-table thead{display:none;}
+  .fu-table-wrap .fu-board-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px;padding:12px 2px;border-bottom:1px solid rgba(15,23,42,.10);}
+  .fu-table-wrap .fu-board-table th[scope="row"]{grid-column:1/-1;padding:0;border:0;font-size:16px;}
+  .fu-table-wrap .fu-board-table td{padding:0;border:0;}
+  .fu-table-wrap .fu-board-table td::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);}
+  .fu-table-wrap .fu-board-table td{order:3;}
+  .fu-table-wrap .fu-board-table td[data-label="状态"]{order:1;}
+  .fu-table-wrap .fu-board-table td[data-label="知情同意"]{order:2;}
+  .fu-table-wrap .fu-board-table td.fu-actions{grid-column:1/-1;min-width:0;order:9;}
+  .fu-table-wrap .fu-board-table td.fu-actions::before{content:none;}
+  .fu-table-wrap .fu-board-table td.fu-select{order:0;grid-column:1/-1;text-align:left;}
+  .fu-table-wrap .fu-board-table td.fu-select::before{display:inline;margin-right:6px;}
+  .fu-table-wrap .fu-board-table td.fu-actions .btn{min-height:40px;}
+  .fu-table-wrap .fu-board-table tr:hover td{background:none;}
+  .fu-tile-num{font-size:21px;}
+  .fu-modal-overlay{padding:8px;}
+  .fu-modal{padding:16px;border-radius:12px;}
+  .fu-search{flex:1 1 100%;}
+  .fu-check label{margin-top:8px;}
+}
+/* 闲置提醒（工作台） */
+.idle-warning{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:10000;width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#fff7ed;color:#7c2d12;border:1px solid #fdba74;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;}
+.idle-warning[hidden]{display:none;}
+.idle-warning p{margin:0;flex:1 1 260px;font-size:14px;line-height:1.6;}
+
+/* 批量导入（化验 / 用药 / 终点事件）预览 */
+.bi-counts{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 8px;}
+.bi-counts span{font-size:13px;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:rgba(2,6,23,.02);}
+.bi-counts .bi-count-block{background:rgba(220,38,38,.10);border-color:rgba(220,38,38,.25);color:#7f1d1d;}
+.bi-counts .bi-count-warn{background:rgba(217,119,6,.10);border-color:rgba(217,119,6,.25);color:#7c2d12;}
+.bi-counts .bi-count-ok{background:rgba(22,163,74,.08);border-color:rgba(22,163,74,.25);color:#14532d;}
+tr.bi-row-block td{background:rgba(220,38,38,.08);color:#7f1d1d;}
+tr.bi-row-warn td{background:rgba(217,119,6,.08);}
+tr.bi-row-ignored td{color:var(--muted);text-decoration:line-through;}
+.bi-issue-block{color:#b91c1c;}
+.bi-issue-warn{color:#b45309;}
+.bi-issue-info{color:var(--muted);}
+.bi-help{margin-top:10px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:#fff;overflow-x:auto;}
+.bi-undo{margin-top:8px;border:1px solid rgba(220,38,38,.25);border-radius:12px;padding:8px 12px;}
+.bi-unmapped{margin:8px 0;border:1px solid rgba(217,119,6,.35);border-radius:12px;padding:8px 12px;background:rgba(217,119,6,.05);}
+.bi-unmapped select{max-width:320px;}
+/* 自定义入组字段（看板“入组字段”对话框与字段管理） */
+.pf-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 16px;margin:8px 0;}
+.pf-field>label{font-weight:600;}
+.pf-checks{display:flex;flex-wrap:wrap;gap:4px 14px;}
+label.fu-check{display:flex;align-items:center;gap:6px;font-size:13px;margin:4px 0;color:var(--text);}
+
+:root{--brand:#1760c9;--brand2:#134a98;--deep:#0c3153;--ink:#102f49;--muted:#557087;--border:#dce5ef;--pale:#eaf2ff;--bg:#f4f7fb;--shadow:0 4px 16px #25456905}
+html,body{font:15px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums;margin:0;padding:0}*{box-sizing:border-box}button,a,select,input{font:inherit;color:inherit}button,summary,select{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 15px;font-weight:600;font-size:14px;border-radius:9px;border:1px solid transparent;background:transparent;transition:background .13s,color .13s,border-color .13s;line-height:1.45}button:disabled{opacity:.55;cursor:default}svg{vertical-align:middle;flex:none}h1,h2,h3,p,ol{margin:0}h2,.ws-section h2{font-size:20px;line-height:1.5;margin:0;font-weight:680}h3{font-size:16px}p{margin:9px 0 16px;line-height:1.8}a:hover{text-decoration:none;color:var(--brand)}em{font-style:normal;color:var(--brand)}[hidden]{display:none!important}
+a:focus-visible,input:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #2388ee;outline-offset:2px}.shell{max-width:1230px;margin:auto;padding:0 36px}.top{background:white;border-bottom:1px solid var(--border)}.hrow,.line,.inline,.deskbar,footer,.filters,.version{display:flex;align-items:center;gap:12px}.hrow,.line,.deskbar,footer{justify-content:space-between}.hrow{min-height:79px}.brand img{width:44px;height:44px;border:none;border-radius:10px}.brand{gap:11px}.brand-title{line-height:1.2;color:var(--ink);font-weight:770;font-size:20px}.brand-sub{font-size:11px;color:var(--muted);line-height:1.35;letter-spacing:1.2px}.hrow nav{display:flex;align-items:center;gap:31px;margin:0 auto 0 48px}.hrow nav a{font-size:15px;font-weight:550;color:var(--muted);line-height:76px;border-bottom:3px solid transparent}.hrow nav a[aria-current]{color:var(--brand);border-color:var(--brand)}.inline{flex-wrap:wrap}.sim,.label{display:inline-flex;gap:7px;align-items:center;color:var(--brand2);background:#e6effe;border-radius:40px;font-size:12px;padding:5px 11px;font-weight:600}.sim,.green{color:#086b5b;background:#e1f4ef}.sim i{width:7px;height:7px;background:#12987b;border-radius:50%}.outline{background:white;border-color:#cddbec;color:#16416b}.primary{background:var(--brand);color:white;border-color:var(--brand)}.light{color:var(--brand);background:var(--pale)}.plain,.rowlink{color:var(--brand);padding:4px;font-size:14px}.rowlink{font-weight:500;text-decoration:underline;text-underline-offset:3px;font-size:13px}button:hover:not(:disabled){border-color:#bdd5f7;background:#ebf3ff;color:#0f509e}.primary:hover:not(:disabled){color:white;background:#104eae;border-color:#104eae}.tall{min-height:49px;font-size:16px;padding:11px 22px}.note,.meta,.faint,small,footer,.filters{font-size:13px;color:var(--muted);font-weight:400}.meta{margin-top:19px;display:flex;align-items:center;gap:7px}.meta svg{color:#258674}.eyebrow{display:flex;align-items:center;gap:10px;color:#225d9b;font-size:15px;letter-spacing:1px;font-weight:630}.eyebrow span{width:26px;height:3px;background:#2775de}.warm,.amber{color:#994908!important}.warm{background:#fff0da}
+.splash{display:grid;grid-template-columns:1.05fr 1fr;gap:65px;align-items:center;padding:62px 1% 52px}.splashcopy h1{font-size:clamp(38px,4.2vw,57px);letter-spacing:-.035em;line-height:1.24;margin:20px 0}.splashcopy p{font-size:17px;color:#425d76;line-height:1.84;max-width:480px;margin:0 0 27px}.hero-drawing{position:relative;padding:47px 8.5%;border-radius:28px;overflow:hidden;background:radial-gradient(#ffffffa6 .8px,transparent 1px) 0 0/13px 13px,linear-gradient(137deg,#d4e6ff,#a4d5e9 110%)}.hero-drawing:before,.hero-drawing:after{position:absolute;width:340px;height:340px;border:1px solid #ffffff90;border-radius:50%;content:"";left:56%;top:-42%;box-shadow:0 0 0 26px #ffffff30,0 0 0 55px #ffffff20,0 0 0 85px #ffffff20}.hero-drawing:after{top:69%;left:-43%}.demo-card{position:relative;z-index:1;border-radius:19px;background:white;box-shadow:0 18px 45px #114f9730;padding:26px}.demo-card h2{margin:11px 0 18px;font-size:22px}.pair,.compare{display:flex;align-items:center;gap:14px}.pair>div,.compare div{flex:1;padding:14px 16px 10px;background:#f3f7fc;border:1px solid #e0ebf8;border-radius:11px}.pair small{display:flex;align-items:center;gap:7px;color:#456689}.pair b,.compare b{display:block;font-size:34px;line-height:1.3;margin-top:5px;color:#0f355e}.pair b span{font-size:17px;font-weight:530}.linker{height:35px}.samplego{width:100%;background:#e5f0ff;padding:13px;color:#1255ad;font-size:15px}.samplego svg:last-child{margin-left:auto}
+.how{border-top:1px solid var(--border);padding:29px 0 10px}.how h2{font-size:23px}.rolegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:17px;margin-top:18px}.rolegrid button{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;gap:5px 14px;border-radius:15px;padding:23px;text-align:left;background:white;border-color:var(--border)}.rolegrid button>svg:first-child,.spark{grid-row:1/3;background:var(--pale);border-radius:13px;color:var(--brand);width:46px;height:46px;padding:10px}.rolegrid button:nth-child(2) svg:first-child{background:#e1f6f0;color:#197860}.rolegrid button:nth-child(3) svg:first-child{background:#eeeaff;color:#6654ba}.rolegrid button b{font-size:17px}.rolegrid button span{font-size:13px;font-weight:400;color:var(--muted)}.rolegrid button>svg:last-child{grid-row:1/3;grid-column:3;color:var(--muted)}footer{margin:34px auto 0!important;padding-top:20px!important;padding-bottom:23px!important;font-size:12px}.listpage{padding-top:46px;max-width:1060px}.listpage h1{margin:8px 0 10px;font-size:34px;line-height:1.4}.listpage>p{color:var(--muted);margin-bottom:26px}.filters{margin-bottom:19px}.filters input,.filters select,select#center{padding:10px 12px;background:white;font-size:14px;border-radius:8px;border:1px solid #c5d4e4;min-width:0}.filters input{flex:1}.filters b{margin-left:auto}.box,dialog{border:1px solid var(--border);border-radius:16px;background:white;padding:23px;box-shadow:var(--shadow);min-width:0}.box p:last-child{margin-bottom:0}.listpage .box{margin-bottom:14px}details.box{padding:0}details summary{padding:19px 25px;list-style:none;position:relative}details summary::-webkit-details-marker{display:none}details summary b{display:block;font-size:17px;margin-top:3px;padding-right:20px}details summary .small{color:#526c88}details summary:after{content:'+';position:absolute;right:22px;top:29%;font-size:23px;color:var(--brand)}details[open] summary:after{content:'−'}details.box div{padding:0 25px 24px}details li{margin:5px 0}details ul{padding-left:22px}
+#workspaceNav{display:flex;gap:6px;align-items:center;overflow-x:auto;background:#103656;padding:9px 12px;border-radius:13px;margin-top:20px;position:relative}#workspaceNav a,#currentProjectLabel{white-space:nowrap;display:flex;align-items:center;gap:7px;padding:8px 16px;color:#d5e7ff;font-size:14px;border-radius:8px;font-weight:520}#workspaceNav a[aria-current],#workspaceNav a:hover{background:#fff;color:#164d88}#currentProjectLabel{margin-right:auto;color:white;font-weight:620}#workspaceNav a[href="#assistantPanel"]:not([aria-current]){color:#a9f2ed}
+.deskbar{padding:23px 1px 21px}.deskbar h1{font-size:29px;line-height:1.45;margin-top:3px}.deskbar .faint{letter-spacing:.6px}
+.ws-section{border:none;margin:0;padding:0}.ws-section>.line,.ws-section>.ws-section-head{margin-bottom:14px}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 110px;gap:0;padding:17px 15px 17px 0;margin-bottom:20px}.stats button{margin:0;display:flex;align-items:flex-start;flex-direction:column;padding:6px 24px;font-weight:500;gap:2px;border-radius:10px}.stats button+button{border-left:1px solid #e6edf5;border-radius:0}.stats b{font-size:31px;line-height:1.35;font-weight:690}.stats span{font-size:14px;color:#415e78}.stats small{font-size:12px}.stats b small{font-size:15px}.ring{width:84px;height:84px;border-radius:50%;margin:auto;display:grid;place-items:center;background:conic-gradient(#138f84 0 var(--q),#e4f2f0 var(--q) 100%)}.ring strong{display:grid;place-items:center;border-radius:50%;width:68px;height:68px;background:white;font-size:17px;color:#126e69}
+.grid{display:grid;grid-template-columns:minmax(0,1.94fr) minmax(318px,1fr);gap:20px;align-items:start}.stack{display:grid;gap:17px;min-width:0}.problem{display:grid;grid-template-columns:1.65fr 1fr auto;align-items:center;gap:8px;border-bottom:1px solid #e7edf4;padding:15px 0}.problem .plain,.problem .light{justify-self:end}.inbox>.line{margin-bottom:2px}.issuecopy small,.logrow small,.version small{display:block;margin-top:3px}.inbox .note{margin:16px 0 0;line-height:1.6}.trace{display:flex;flex-wrap:wrap;gap:3px}.insight{background:linear-gradient(138deg,#ecf4ff,white 85%);border-color:#cbdff7}.insight .note{margin-top:14px}.spark{display:grid;place-items:center;width:37px;height:37px;background:#1760c9;color:white;padding:0}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:19px 0 12px}.tabs button{background:white;color:#4c6984;font-size:13px;border:1px solid var(--border);padding:6px 11px;min-height:33px}.tabs button[aria-pressed=true]{background:#e0ecff;color:#1657b5;border-color:#b3d1fa}.mini{padding:14px 21px}.mini p{font-size:14px;color:var(--muted);margin:2px 0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:12px 9px;border-bottom:1px solid #e2eaf1;white-space:nowrap}th{font-weight:550;background:#f3f7fc;color:var(--muted)}td .rowlink{min-height:27px}input[type=checkbox]{accent-color:var(--brand)}dialog{width:min(510px,93vw);color:var(--ink);max-height:87dvh}dialog::backdrop{background:#0d294d6e;backdrop-filter:blur(3px)}dialog code{font-size:13px;overflow-wrap:anywhere}.record{padding:18px;background:#f0f6ff;border-radius:11px;margin:12px 0 18px}.record strong{font-size:21px}.record p{margin:3px 0}.logrow,.version{display:flex;align-items:center;gap:19px;padding:17px 0;border-bottom:1px solid #e3ebf4}.logrow>b{color:var(--brand)}.version{gap:9px;flex-wrap:wrap}.version>div{margin-right:auto}.compare{margin-top:21px}.compare b{font-size:26px}.caution{border-left:4px solid #df9a43}.barhelp{margin-bottom:15px}.barhelp b{color:var(--brand2)}#component{display:block;border:0;width:100%;min-height:430px}.goback{margin-top:13px}
+@media(max-width:1060px){.shell{padding-left:22px;padding-right:22px}.splash{gap:30px;padding:40px 0}.hero-drawing{padding:30px}.rolegrid button{padding:16px;gap:4px 9px}.demo-card{padding:20px}#workspaceNav a{padding:8px 12px}#currentProjectLabel{display:none}.grid{grid-template-columns:minmax(0,1.5fr) minmax(284px,1fr)}.problem{grid-template-columns:1fr auto;gap:3px}.trace{grid-row:2}.trace .rowlink{min-height:30px}.problem>button{grid-row:1/3;grid-column:2}.box{padding:18px}.stats button{padding:4px 17px}.stats{padding:15px 8px}.hrow nav{margin-left:20px;gap:19px}}
+@media(max-width:830px){.splash{grid-template-columns:1fr 1fr;gap:20px}.splashcopy h1{font-size:34px}.splashcopy p{font-size:15px}.hero-drawing{padding:22px}.demo-card h2{font-size:19px}.pair>div{padding:10px}.demo-card .faint{font-size:11px}.tall{font-size:14px;padding:10px 13px}.rolegrid button>svg:last-child{display:none}.rolegrid{gap:9px}.rolegrid button{grid-template-columns:1fr;grid-template-rows:auto;align-content:start}.rolegrid button>svg:first-child{grid-row:auto;width:36px;height:36px;padding:7px}.rolegrid button b{font-size:15px}.hrow nav{gap:11px}.hrow nav a{font-size:14px}.hrow .inline{gap:6px}.stats{grid-template-columns:repeat(4,1fr)}.ring{display:none}.grid{grid-template-columns:1fr}.inbox{order:2}.grid>.stack{order:1}.hrow nav{margin:0 auto}.stats button{padding:5px 10px}#workspaceNav{margin-top:14px}}
+@media(max-width:720px){.shell{padding-left:15px;padding-right:15px}.hrow{flex-wrap:wrap;gap:0;min-height:64px}.hrow nav{order:3;width:100%;justify-content:space-around}.hrow nav a{line-height:43px}.brand img{width:34px;height:34px}.brand-title{font-size:17px}.brand-sub{font-size:10px;letter-spacing:0}.brand{gap:7px;height:61px}.hrow button{font-size:13px;padding:6px 9px;min-height:34px}.splash{grid-template-columns:1fr;padding:28px 0;gap:24px}.sim,.label{font-size:11px;padding:4px 8px}.eyebrow{font-size:13px}.splashcopy h1{margin:12px 0;font-size:clamp(31px,8.7vw,38px)}.splashcopy p{margin-bottom:16px}.meta{margin-top:13px;font-size:12px}.hero-drawing{padding:19px}.demo-card{padding:17px}.demo-card h2{margin:7px 0 13px}.pair b{font-size:27px}.rolegrid{grid-template-columns:1fr}.rolegrid button{grid-template-columns:auto 1fr auto;gap:4px 12px}.rolegrid button>svg:first-child{grid-row:1/3}.rolegrid button>svg:last-child{display:block}.how h2{font-size:18px}.how .faint{display:none}.how{padding-top:21px}.stats{grid-template-columns:1fr 1fr;gap:3px}.stats button:nth-child(3){border-left:none}.stats b{font-size:24px}.deskbar{padding:15px 0;gap:5px}.deskbar h1{font-size:21px}.deskbar .faint{font-size:11px;letter-spacing:0}.deskbar button{padding:5px;min-height:32px;font-size:12px}.deskbar .inline{gap:6px}.box{padding:15px}.grid{gap:13px}.stack{gap:12px}.filters,.line,.version,footer{flex-wrap:wrap;gap:8px}.faint{font-size:12px}.filters input{flex-basis:100%}#workspaceNav{gap:2px;padding:6px}#workspaceNav a{font-size:13px;padding:9px 10px}.listpage{padding-top:23px}.listpage h1{font-size:25px}.listpage>p{font-size:14px}.issuecopy small{font-size:12px}.issuecopy b{font-size:14px}.trace{gap:0}.trace .rowlink{padding:2px 5px}.problem>button{font-size:13px;padding:6px}.compare div{padding:9px}.compare b{font-size:19px}h2,.ws-section h2{font-size:18px}.barhelp{margin:10px 0}.barhelp button{font-size:13px;padding:7px}footer{margin-top:14px!important;font-size:11px}.version>div{width:100%}.logrow{gap:12px}.line{row-gap:6px}}
+@media(max-width:385px){.brand-sub,.sim i,.hrow button svg,.deskbar .inline svg{display:none}.deskbar .inline{flex-direction:column}.sim{font-size:10px}.deskbar .label{font-size:10px}.demo-card .line{gap:4px}.hero-drawing{padding:12px}.hero-drawing .faint{font-size:10px}.stats button{padding:4px}.tabs button{padding:5px 8px}.pair{gap:8px}.splashcopy .inline{gap:7px}.tall{padding:8px 10px}.deskbar .faint{font-size:10px}.problem>button svg{display:none}.issuecopy small{overflow-wrap:anywhere}}
+
+.plan-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.plan-list h3{font-size:24px;margin:10px 0 0;color:var(--brand)}.plan-list .box{display:flex;flex-direction:column;align-items:flex-start}.plan-list button{margin-top:auto}
+#workspaceNav{position:sticky;top:0;z-index:3;box-shadow:0 2px 10px #18355612}.demo-card h2{font-size:20px}.top .brand{flex-shrink:0}.top .hrow nav{gap:23px}.hrow nav a{white-space:nowrap}
+@media(max-width:920px){.top .hrow nav{gap:12px;margin:0 auto}.brand-sub{letter-spacing:0}.hrow nav a{font-size:13px}.hrow .inline{gap:6px}.plan-list{gap:10px}.shell{min-width:0}}
+@media(max-width:830px){.plan-list{grid-template-columns:1fr}.top .hrow nav{gap:10px}.brand-sub{font-size:10px}.demo-card h2{font-size:17px}.plan-list h3{font-size:21px}.hrow button{font-size:13px;padding:6px 9px}}
+@media(max-width:760px){.top .hrow{flex-wrap:wrap;gap:0}.top .hrow nav{order:3;width:100%;justify-content:space-around}.top .hrow nav a{line-height:41px}.brand{min-height:59px}}
+@media(max-width:385px){.hrow nav a{font-size:12px}.demo-card h2{font-size:16px}.top .hrow nav{gap:4px}.rolegrid button span{font-size:12px}.hrow .inline{gap:5px}}
+
+.narrowRate{display:none}@media(max-width:830px){.narrowRate{display:inline}}
+
+html,body,#component{overflow-anchor:none}html{scroll-padding-top:74px}#workspaceNav{scroll-margin-top:16px}@media(max-width:720px){#workspaceNav{position:relative;top:auto}}
+@media(max-width:720px){#workspaceNav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;position:sticky;top:0;padding:5px;overflow:visible}#workspaceNav a{padding:8px 1px;font-size:12px;justify-content:center}#workspaceNav a svg{display:none}.deskbar{padding:10px 0}.barhelp{margin:6px 0}.barhelp #assistantNote{font-size:13px}html{scroll-padding-top:100px}}
+#start{max-width:1020px;padding-top:34px}#start .box{margin-bottom:15px}#start .box h2{margin:14px 0 0;font-size:23px}#start h3{margin:18px 0 12px}.flow{display:flex;align-items:center;margin:14px 0 28px;gap:9px}.flow span{display:flex;align-items:center;gap:9px;flex:1;background:#e8eef5;color:#52697d;border-radius:10px;padding:13px 15px;font-weight:560}.flow b{background:#fff9;border-radius:50%;width:25px;height:25px;display:grid;place-items:center;font-size:13px}.flow .now{background:var(--brand);color:white}.flow .now b{background:white;color:var(--brand)}.flow .done{background:#def3eb;color:#106a5a}.models{margin:24px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.models button{display:flex;align-items:flex-start;text-align:left;justify-content:flex-start;flex-direction:column;gap:17px;min-height:205px}.models b{font-size:19px;line-height:1.6}.jump{margin-top:auto;color:var(--brand)}.models button:nth-child(2) .label{background:#dcf4ec;color:#086753}.models button:nth-child(3) .label{background:#efebff;color:#5c48a5}.dlist{margin:20px 0}.dlist>div,.dlist>label{display:grid;grid-template-columns:1fr 1.4fr;align-items:center;padding:13px 2px;border-top:1px solid var(--border);gap:7px}.dlist label{cursor:pointer}.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 21px;margin-bottom:20px}.formgrid label{font-weight:600;font-size:14px}.formgrid select,#choice{min-width:0;width:100%;display:block;background:#f7faff;padding:11px;border-radius:8px;border:1px solid #bbcee4;margin-top:7px;font-size:15px}.formgrid select[aria-invalid=true]{border-color:#b54227;background:#fff7f0}#msg:not(:empty){color:#90380d;background:#fff2e5;padding:10px 14px;border-radius:9px;margin-bottom:15px}#review .pair{margin:20px 0 14px}#review .box>p{font-size:15px}#review #reason{font-size:13px;color:#854413}#review .grid{grid-template-columns:minmax(0,1.25fr) minmax(315px,1fr)}#review .insight{min-height:240px}.goback{padding-top:12px}#review #acknowledge{width:17px;height:17px;vertical-align:middle}#review .insight label{font-size:14px}
+@media(max-width:810px){.flow span{padding:9px;gap:6px;font-size:14px}.models{gap:10px}.models b{font-size:17px}.formgrid{grid-template-columns:1fr 1fr}#review .grid{grid-template-columns:1fr}#review .insight{min-height:0}}
+@media(max-width:660px){.flow{gap:4px;margin-bottom:19px}.flow span{flex-direction:column;gap:4px;font-size:12px;padding:8px 1px}.flow b{font-size:12px;width:21px;height:21px}.models{grid-template-columns:1fr}.models button{min-height:0;gap:9px}.models button.box{margin-bottom:0!important}.models b{font-size:16px}#start{padding-top:18px}#start .box h2{font-size:19px}.dlist>div,.dlist>label{grid-template-columns:1fr 1fr;font-size:13px}.dlist small{font-size:12px}.formgrid{gap:12px}.formgrid select{padding:10px 6px;font-size:15px}.formgrid label{min-width:0}.formgrid small{font-size:11px}.inline{gap:8px}#start .inline button{padding:9px 11px}#review .pair{margin:12px 0 6px}.goback{padding-top:0}}
+@media(max-width:360px){.flow span{font-size:11px}.formgrid label{font-size:12px}#start .inline button{font-size:13px}#start .box h2{font-size:17px}}
+@media(max-width:720px){.wide-table thead{position:absolute;clip-path:inset(100%);width:1px;overflow:hidden}.wide-table table,.wide-table tbody,.wide-table tr{display:block;width:100%}.wide-table tr{margin:12px 0;border:1px solid var(--border);border-radius:11px;overflow:hidden;background:white}.wide-table td{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 13px;white-space:normal;text-align:right;font-weight:550}.wide-table td:before{content:attr(data-column);font-size:12px;text-align:left;color:var(--muted);font-weight:500}.wide-table td:first-child{background:#edf5ff}.wide-table td:last-child{border-bottom:none}.wide-table .plain{min-height:30px}.wide-table .rowlink{margin:0;padding:0}.formgrid label{overflow-wrap:anywhere}}
+</style></head>
+<body>
+<header class="top"><div class="shell hrow"><a href="#home" class="brand" aria-label="肾域科研首页"><img src="/assets/kidneysphere-ai.png" alt="肾域·科研" width="64" height="64" decoding="async"><div>
+          <h1 class="brand-title">肾域·科研</h1>
+          <div class="brand-sub">KidneySphere Research</div>
+        </div></a>
+<nav id="publicNav"><a href="#home">科研登记</a><a href="#directions">研究合作</a><a href="#plans">试用方案</a><a href="#help">使用帮助</a></nav>
+<div class="inline"><span class="sim"><i></i>离线模拟</span><button class="outline" data-page="overviewSection" id="openDesk">模拟工作台 <i data-icon="arrow"></i></button><button class="light" data-page="home" id="backHome" hidden>返回首页</button></div></div></header>
+<noscript>请用浏览器打开本地 HTML 文件并允许 JavaScript 运行。所有资料均为虚构。</noscript>
+<div id="landing">
+<main id="home" class="shell">
+<div class="splash"><div class="splashcopy">
+<div class="eyebrow"><span></span> 肾脏专科多中心研究登记平台</div>
+<h1>从一个研究问题，<br><em>开始第一次随访</em></h1>
+<p>选一个研究模板，跟着提示确定字段、试填随访、核对数据，最后带走空白表格和自己的汇总报告。</p>
+<div class="inline"><button class="primary tall" id="myStudy" data-page="start">开始我的研究 <i data-icon="arrow"></i></button><button class="outline tall" data-page="directions">浏览研究方向</button></div>
+<div class="meta"><i data-icon="shield"></i>免登录练习 · 只用模拟数据 · 无需预约</div>
+</div>
+<div class="hero-drawing"><div class="demo-card"><div class="line"><span class="faint">A 中心　/　P001　/　第 1 次随访</span><span id="homeStage" class="label warm">待核对</span></div>
+<h2>同一次随访，两份超滤量记录</h2>
+<div class="pair"><div><small><i data-icon="file"></i> 采集表</small><b>3 <span>L</span></b></div><div><small><i data-icon="file"></i> 交接表</small><b>4 <span>L</span></b></div></div>
+<div class="linker"><svg width="100%" height="35" viewBox="0 0 400 35" preserveAspectRatio="none"><path d="M98 0v8q0 8 9 8h82q11 0 11 11v8M302 0v8q0 8-9 8h-82q-11 0-11 11v8" fill="none" stroke="#7eb3de" stroke-width="1.6"/></svg></div>
+<button class="samplego" data-page="assistantPanel"><i data-icon="spark"></i> <span id="homeAction">用科研助手核对来源</span> <i data-icon="arrow"></i></button>
+</div></div></div>
+<section class="how"><div class="line"><h2>再试试多中心数据质控</h2><span class="faint">多中心血透随访 · 8 行虚构数据</span></div><div class="rolegrid">
+<button data-page="boardSection"><i data-icon="calendar"></i><b>查看随访记录</b><span>按中心和研究编号定位原表</span><i data-icon="chev"></i></button>
+<button data-page="issuePanel"><i data-icon="filter"></i><b>核对数据问题</b><span>区分原值冲突、重复与缺失</span><i data-icon="chev"></i></button>
+<button data-page="exportSection"><i data-icon="layers"></i><b>准备数据分析</b><span>比较两种纳入条件，保存快照</span><i data-icon="chev"></i></button></div></section>
+</main>
+<main class="shell listpage" id="start" hidden></main><main id="directions" class="shell listpage" hidden><div class="eyebrow">研究合作</div><h1>寻找适合本中心的研究方向</h1><p>以下 11 项均为拟议方向，正在征集牵头单位。牵头单位、负责人和伦理批件尚未确定，当前不招募患者。</p>
+<div class="filters"><input type="search" id="term" aria-label="搜索拟议研究方向" placeholder="搜索病种或缩写，如 IgAN、移植"><select id="category" aria-label="按专科筛选"></select><b id="found" aria-live="polite"></b></div>
+<div id="studies"></div></main>
+<main id="plans" class="shell listpage" hidden><div class="eyebrow">试用方案</div><h1>先自行体验，再选择适合的方案</h1><p>以下为原站方案展示。这里不注册账号、不下单，也不会提交联系信息。</p><div class="plan-list">
+<div class="box"><h2>试用版</h2><h3>30 天免费</h3><p>含 1 个项目。正式站点注册无需付款信息，到期后转为只读，可继续查看、导出已有数据。</p><button class="light" data-page="start">先做模拟练习</button></div>
+<div class="box"><h2>个人科研版</h2><h3>¥499 / 月</h3><p>含 3 个项目，年付 ¥4,790。适合需要持续管理多个研究队列的团队。</p><button class="light" data-page="help">查看操作流程</button></div>
+<div class="box"><h2>机构科研合作版</h2><h3>按项目洽谈</h3><p>从多中心协作、数据质控到方法学支持，可依据现有项目确定合作范围。</p><button class="primary" id="makePlan">准备试点沟通清单</button></div></div>
+<p class="note">价格为原站展示方案，实际使用以正式平台为准。</p></main>
+<main id="help" class="shell listpage" hidden><div class="eyebrow">使用帮助</div><h1>先试一轮科研登记与复核</h1>
+<section class="box"><h2>第一次做研究，从哪里开始？</h2><p>选择一个研究问题，保留需要的字段，再点“填入示例值”。保存后可以继续添加复访，或直接下载练习空表、字段说明和汇总报告。</p><button class="primary" data-page="start">开始自助练习</button></section><section class="box"><h2>已有研究，怎样核对两份记录？</h2>
+<p>1　进入项目概览，查看 8 行源记录中有多少行可用，哪些需要核实。</p>
+<p>2　打开科研智能助手，核对采集表和交接表。登记模拟询证后，查看中心回执。</p>
+<p>3　选择与回执一致的记录，勾选确认，复算。查看修改记录中保留的两条原值。</p>
+<p>4　到导出与快照保存结果。撤回修订并再次复算，可以和刚才的快照对照。</p>
+<button class="primary" data-page="overviewSection">打开质控样例 <i data-icon="arrow"></i></button></section>
+<section class="box"><h2>这版能做什么？</h2><p>仅用预设规则处理两中心汇总的虚构样本。模拟询证不发消息，工作台不读写正式项目，也没有连接大模型。刷新或关闭页面将清除本次操作及页内快照。已下载文件会保留。</p><p>本次演示聚焦数据核对和分析准备。账号注册、订阅、权限管理、患者新增与批量导入沿用原系统，本页不开放这些操作。项目数据与患者复诊资料分开。</p></section></main></div>
+<main id="appCard" class="shell" hidden><nav id="workspaceNav" aria-label="工作台导航"><strong id="currentProjectLabel">科研工作台</strong><a href="#overviewSection">项目概览</a><a href="#boardSection">随访看板</a><a href="#issuePanel">数据质控</a><a href="#assistantPanel"><i data-icon="spark"></i>科研智能助手</a><a href="#auditPanel">修改记录</a><a href="#exportSection">导出与快照</a></nav>
+<div class="deskbar"><div><span class="faint">模拟项目　/　SIM-REG-HD-01</span><h1>血液透析随访研究</h1></div><div class="inline"><span id="stage" class="label" role="status">正在读取样例</span><button class="outline" id="restart"><i data-icon="reset"></i> 重置</button></div></div>
+<div id="wait" class="box" role="status">正在读取内置的虚构记录…</div>
+<div id="work" hidden>
+<section id="overviewSection" class="ws-section" hidden><div id="projectOverview"></div></section><section id="boardSection" class="ws-section" hidden><div class="box"><div class="line"><h2 id="boardHeading">随访看板</h2><div class="inline"><select id="center" aria-label="按模拟中心筛选"><option value="all">全部中心</option><option value="A">A 中心</option><option value="B">B 中心</option></select><label><input type="checkbox" id="pending"> 仅看待核对</label></div></div><div id="rows"></div></div></section><section id="issuePanel" class="ws-section" hidden><div class="line"><h2 id="issueHeading">数据质控问题</h2><button class="primary" data-page="assistantPanel">打开科研助手 <i data-icon="arrow"></i></button></div><div id="issueSummary"></div><div id="issueList"></div></section><section id="assistantPanel" class="ws-section" hidden><div class="line barhelp"><div id="assistantNote" role="status"></div><button class="outline" data-page="exportSection">导出与快照 <i data-icon="arrow"></i></button></div><div id="review"></div><iframe hidden title="科研智能助手 · 数据质控" id="component" sandbox="allow-scripts allow-downloads"></iframe><div class="inline goback"><button class="outline" data-page="overviewSection">返回项目概览</button><button class="light" data-page="auditPanel">查看修改记录</button></div></section><section id="auditPanel" class="ws-section" hidden><div id="auditList"></div></section><section id="exportSection" class="ws-section" hidden><div id="exports"></div></section>
+</div></main>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div id="detail"></div></dialog>
+<footer class="shell"><a href="/" id="returnRegistry">返回科研平台</a><span>肾域·科研　/　胤域医学</span><span>模拟练习 · 未入库 · 刷新后重置</span></footer>
+<script>const component="\u003c!doctype html>\n\u003chtml lang=\"zh-CN\">\n\u003chead>\n\u003cmeta charset=\"utf-8\">\n\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\u003cmeta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'\">\n\u003ctitle>科研质控组件 · 肾域·科研\u003c/title>\n\u003cstyle>\n:root{color-scheme:light;--ink:#17352d;--muted:#51665e;--green:#145140;--pale:#edf5f0;--line:#cadbd1;--paper:#fff;--warning:#79421c;font-family:\"Microsoft YaHei\",\"PingFang SC\",system-ui,sans-serif;line-height:1.55}\n*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f2f7f4}a{color:var(--green)}button,select{font:inherit;color:inherit}button{min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:.45rem .8rem;cursor:pointer}button:disabled{opacity:.5;cursor:default}.primary{color:white;background:var(--green);border-color:var(--green);font-weight:700}:focus-visible{outline:3px solid #a56416;outline-offset:3px}\n.width{width:min(1120px,100% - 32px);margin-inline:auto}.mast{background:#154b3d;color:#fff;padding:26px 0 22px}.mast h1{font-size:clamp(1.85rem,4vw,2.7rem);margin:.15rem 0}.mast p{margin:0;color:#e2f0e9}.brand{font-weight:700;letter-spacing:.08em}.mast nav{display:flex;gap:.7rem 1.25rem;flex-wrap:wrap;margin-top:1rem}.mast nav a{color:#fff;text-underline-offset:.25em}\nmain{padding:16px 0 28px}.panel{margin-bottom:16px;padding:clamp(14px,3vw,24px);background:var(--paper);border:1px solid var(--line);border-radius:13px}.sub{background:#f7faf8;border:1px solid var(--line);border-radius:9px;padding:14px}.title-row,.toolbar{display:flex;align-items:center;gap:.5rem .7rem;flex-wrap:wrap}.title-row{justify-content:space-between}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}h2,h3{margin:0 0 .4em;line-height:1.3}p{margin:.4em 0 .8em}.hint,.empty,footer{color:var(--muted);font-size:.91rem}.tag{display:inline-block;border-radius:40px;padding:.15rem .65rem;background:var(--pale);font-size:.86rem;font-weight:650}.warning{color:var(--warning);background:#faf2e7}\n.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:13px 0}.metric{background:var(--pale);border-radius:8px;padding:9px}.metric strong,.metric span{display:block}.metric strong{font-size:1.3rem}.metric span{font-size:.8rem}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;font-size:.93rem}th,td{border-bottom:1px solid var(--line);padding:.46rem .58rem;text-align:left;vertical-align:top}th{background:var(--pale)}tr:focus,tr.marked{background:#fff0d9;outline-offset:-2px}.num{font-variant-numeric:tabular-nums}.status{min-height:1.5em;font-weight:600;color:var(--green)}.hidden{display:none}label input{accent-color:var(--green)}.stage{margin:.7rem 0}.cases td:first-child{white-space:nowrap}.cases button{min-height:36px}.trail{padding-inline-start:1.4rem}.trail li{margin:.3rem 0}.summary{cursor:pointer}footer{padding:4px 0}\n@media(max-width:680px){.split{grid-template-columns:minmax(0,1fr)}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.title-row{align-items:flex-start}.scroll table{min-width:540px}#comparison table{min-width:0}}\nbody{background:#f4f7fb;font:15px/1.65 -apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;display:flow-root;color:#102f49}header.mast,footer{display:none}.width{width:100%}main{padding:0}.panel{border-radius:16px;border-color:#dce5ef}h2{font-size:19px}h3{font-size:16px}.sub{background:#f5f8fd;border-radius:11px}button{font-size:14px;font-weight:580}select{padding:5px;border-radius:5px;max-width:100%}button:disabled{opacity:1;background:#f0f3f7;color:#6d7985;border-color:#e0e7ee}button:not(:disabled):hover{outline:2px solid #8fb7f9}#comparison table{min-width:0}#comparison td,#comparison th{white-space:normal;padding:5px;overflow-wrap:anywhere}.status{padding:10px 12px;border-radius:8px;background:var(--pale)}.stage{margin:16px 0}.toolbar{margin:10px 0}.toolbar button{padding:9px 12px}.tag{font-weight:600}.scroll{max-width:100%}#workflow p,#workflow .tag{overflow-wrap:anywhere}.panel:last-child{margin-bottom:0}#comparison th:first-child{width:53%}:root{--ink:#102f49;--muted:#557087;--green:#175fc3;--line:#dce5ef;--pale:#ebf3ff}summary{cursor:pointer} @media(max-width:630px){.panel{padding:13px}.sub{padding:10px}.toolbar button{font-size:13px;padding:7px 9px}.toolbar{gap:8px}#comparison td,#comparison th{font-size:13px}h2{font-size:17px}.panel{margin-bottom:12px}.stage{margin:10px 0}select{width:100%}}\n\u003c/style>\n\u003c/head>\n\u003cbody>\n\u003cheader class=\"mast\">\u003cdiv class=\"width\">\n\u003cdiv class=\"brand\">肾域·科研 · 模拟项目质控\u003c/div>\n\u003ch1>项目数据质控\u003c/h1>\n\u003cp>内置多中心血透随访样例 · 纯虚构 · 本页离线演示\u003c/p>\n\u003cnav aria-label=\"演示导航\">\u003ca href=\"#workflow\">询证与修订\u003c/a>\u003ca href=\"#source\">来源与字段\u003c/a>\u003ca href=\"#definition\">研究定义对照\u003c/a>\u003ca href=\"#report\">报告与留痕\u003c/a>\u003c/nav>\n\u003c/div>\u003c/header>\n\u003cmain class=\"width\">\n\u003csection id=\"workflow\" class=\"panel\" aria-labelledby=\"workflow-title\">\n\u003cdiv class=\"title-row\">\u003ch2 id=\"workflow-title\">科研智能助手 · 核对超滤量\u003c/h2>\u003cspan class=\"tag\" id=\"phase\">\u003c/span>\u003c/div>\n\u003cp>A 中心的 P001 在同一次随访中有 \u003cstrong>3 L\u003c/strong> 和 \u003cstrong>4 L\u003c/strong> 两个原值。先看来源，再决定本批采用哪行。系统不会代选。\u003c/p>\n\u003cdiv class=\"toolbar\">\u003cbutton id=\"locate\" type=\"button\" class=\"primary\">1. 核对第 1、2 行\u003c/button>\u003cbutton id=\"ask\" type=\"button\">2. 登记模拟询证\u003c/button>\u003cbutton id=\"reply\" type=\"button\">3. 查看模拟中心回复\u003c/button>\u003c/div>\n\u003cdiv class=\"split stage\">\n\u003carticle class=\"sub\">\u003ch3>来源与模拟回执\u003c/h3>\u003cdiv id=\"comparison\" hidden class=\"scroll\">\u003ctable aria-label=\"两条冲突来源\">\u003cthead>\u003ctr>\u003cth>来源\u003c/th>\u003cth>源行\u003c/th>\u003cth>原值\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody id=\"compare-rows\">\u003c/tbody>\u003c/table>\u003c/div>\u003cp id=\"evidence\" class=\"hint\">\u003c/p>\u003c/article>\n\u003carticle class=\"sub\">\u003ch3>人工裁定\u003c/h3>\u003cp class=\"hint\">仅影响当前分析集。退出的行仍在原表，撤回后可复算。\u003c/p>\n\u003clabel for=\"decision\">本次决定\u003c/label> \u003cselect id=\"decision\">\u003coption value=\"\">请选择\u003c/option>\u003coption value=\"1\">采用第 1 行 · 3 L\u003c/option>\u003coption value=\"2\">采用第 2 行 · 4 L\u003c/option>\u003coption value=\"hold\">暂缓，继续核实\u003c/option>\u003c/select>\n\u003cp>\u003clabel>\u003cinput id=\"ack\" type=\"checkbox\"> 我已核对两条原值与模拟回执\u003c/label>\u003c/p>\n\u003cdiv class=\"toolbar\">\u003cbutton id=\"confirm\" type=\"button\">4. 人工确认\u003c/button>\u003cbutton id=\"recompute\" type=\"button\">5. 复算当前集\u003c/button>\u003cbutton id=\"undo\" type=\"button\">撤回已确认修订\u003c/button>\u003c/div>\n\u003c/article>\u003c/div>\n\u003cdetails>\u003csummary>预览给 A 中心的询证单\u003c/summary>\u003cp>请核对 P001 在 2026-03-02 的第 1 次随访。采集表为 3 L，交接表为 4 L。请确认本次超滤量、采用的原始来源及理由，两份原值均保留。\u003c/p>\u003csmall>仅供演示，未发送。\u003c/small>\u003c/details>\u003cp id=\"status\"  class=\"status\" role=\"status\" aria-live=\"polite\">从核对原值开始。\u003c/p>\n\u003c/section>\n\u003csection class=\"panel\" aria-labelledby=\"overview\">\n\u003cdiv class=\"title-row\">\u003ch2 id=\"overview\">当前批次\u003c/h2>\u003cspan id=\"snapshot\" class=\"tag\">\u003c/span>\u003c/div>\n\u003cdiv class=\"metrics\" id=\"metrics\" aria-live=\"polite\">\u003c/div>\n\u003cp class=\"hint\">问题按组计。受影响行按来源行号去重。缺访视既是一个问题，也是一个不可判定项；两类指标不能相加。合格行排除任一异常及不可判定项。\u003c/p>\n\u003cdiv class=\"scroll\">\u003ctable class=\"cases\" aria-label=\"本批质控问题\">\u003cthead>\u003ctr>\u003cth>来源行\u003c/th>\u003cth>问题\u003c/th>\u003cth>核对动作\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody id=\"issues\">\u003c/tbody>\u003c/table>\u003c/div>\n\u003c/section>\n\u003csection class=\"panel\" id=\"source\" aria-labelledby=\"source-title\">\n\u003ch2 id=\"source-title\">原表与字段核查\u003c/h2>\n\u003cp class=\"hint\">沿用询证试点的八列表。行号固定，来源批次仅为模拟标签。原始值始终只读。\u003c/p>\n\u003cdiv class=\"scroll\" tabindex=\"0\" aria-label=\"原表，可横向滚动\">\u003ctable aria-label=\"八条模拟原始记录\">\u003cthead>\u003ctr>\u003cth>源行\u003c/th>\u003cth>中心／编号\u003c/th>\u003cth>访视／日期\u003c/th>\u003cth>字段／原值\u003c/th>\u003cth>来源与分析状态\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody id=\"source-rows\">\u003c/tbody>\u003c/table>\u003c/div>\n\u003cdetails>\u003csummary class=\"summary\">查看字段口径\u003c/summary>\u003cp class=\"hint\">八列为来源行号、中心、研究编号、访视、日期、字段、值、单位。键取中心、研究编号、访视、日期与字段。跨中心同号独立。缺访视不分组。数值零为合法填值，未知单位交人工核对。\u003c/p>\u003c/details>\n\u003c/section>\n\u003csection id=\"definition\" class=\"panel\" aria-labelledby=\"definition-title\">\n\u003cdiv class=\"title-row\">\u003ch2 id=\"definition-title\">研究定义对照\u003c/h2>\u003clabel>高亮 \u003cselect id=\"scenario\">\u003coption value=\"diff\">有变化的来源行\u003c/option>\u003coption value=\"a\">按写法 A 纳入\u003c/option>\u003coption value=\"b\">按写法 B 纳入\u003c/option>\u003c/select>\u003c/label>\u003c/div>\n\u003cp class=\"hint\">示例定义比较当前批次中可判定且通过质控的记录。A 截至 3 月 3 日，B 截至 3 月 4 日，均含当日。这里只比较纳入记录行，分母按来源行计，零值不因数值为零被排除。\u003c/p>\n\u003cp id=\"definition-counts\" aria-live=\"polite\" class=\"status\">\u003c/p>\n\u003cdiv class=\"scroll\" tabindex=\"0\" aria-label=\"定义纳入对照，可横向滚动\">\u003ctable aria-label=\"两种研究定义逐行对照\">\u003cthead>\u003ctr>\u003cth>源行\u003c/th>\u003cth>日期\u003c/th>\u003cth>写法 A\u003c/th>\u003cth>写法 B\u003c/th>\u003cth>变化依据\u003c/th>\u003c/tr>\u003c/thead>\u003ctbody id=\"definitions\">\u003c/tbody>\u003c/table>\u003c/div>\n\u003c/section>\n\u003csection id=\"report\" class=\"panel\" aria-labelledby=\"report-title\">\n\u003cdiv class=\"title-row\">\u003ch2 id=\"report-title\">复核报告与操作留痕\u003c/h2>\u003cdiv class=\"toolbar\">\u003cbutton class=\"primary\" id=\"readable\">下载可读报告\u003c/button>\u003cbutton id=\"download\">导出 JSON\u003c/button>\u003c/div>\u003c/div>\n\u003cp class=\"hint\" id=\"report-status\">\u003c/p>\u003col id=\"trail\" class=\"trail\">\u003c/ol>\n\u003c/section>\n\u003cfooter>内部原型 · 无账户、上传、自由录入或保存。关闭页面即清空本次操作。科研规则演示，未经真人试用，不作诊疗判断。\u003c/footer>\n\u003c/main>\n\u003cscript>\n'use strict';\nconst source = Object.freeze([\n [1,'A','P001','1','2026-03-02','超滤量','3','L'],\n [2,'A','P001','1','2026-03-02','超滤量','4','L'],\n [3,'B','P001','1','2026-03-02','超滤量','1.0','L'],\n [4,'A','P002','1','2026-03-03','场次时长','240','min'],\n [5,'A','P002','1','2026-03-03','场次时长','240','min'],\n [6,'A','P003','1','2026-03-04','超滤量','0','L'],\n [7,'A','P004','','2026-03-05','干体重','68','kg'],\n [8,'A','P005','1','2026-03-06','虚构指标','5.2','?']\n].map(([id,center,subject,visit,date,field,value,unit])=>Object.freeze({id,center,subject,visit,date,field,value,unit})));\nconst units = {'超滤量':'L','场次时长':'min','干体重':'kg'};\nconst sourceLabel = row => row.id === 1 ? '模拟 A 中心 · 采集表' : row.id === 2 ? '模拟 A 中心 · 交接表' : '模拟 '+row.center+' 中心 · 随访表';\nconst replyText = '模拟 A 中心回执 SIM-Q01：采集表第 1 行（3 L）为本批核实记录。交接表第 2 行（4 L）为误录，原值请留档。';\nconst criteria = {A:'2026-03-03',B:'2026-03-04'};\nconst $ = id => document.getElementById(id);\nconst trail = [];\nlet reviewed = false, asked = false, replied = false, applied = false, dirty = false;\nlet result = audit(source);\nfunction el(tag,text){const node=document.createElement(tag); node.textContent=String(text);return node;}\nfunction tableRow(cells){const row=el('tr','');row.append(...cells.map(text=>el('td',text)));return row;}\nfunction audit(rows){\n const groups=new Map(),issues=[],unknown=[];\n for(const row of rows){\n  const absent=['center','subject','visit','date','field','value','unit'].filter(k=>row[k]==='');\n  if(absent.length){\n   issues.push({kind:'缺少字段',ids:[row.id],action:'核实 '+absent.map(k=>({visit:'访视',center:'中心',subject:'研究编号',date:'日期',field:'字段',value:'值',unit:'单位'})[k]).join('、')});\n  }\n  if(['center','subject','visit','date','field'].some(k=>absent.includes(k))){\n   unknown.push({id:row.id,reason:'缺复合键，待核'}); \n  } else {\n   const key=JSON.stringify([row.center,row.subject,row.visit,row.date,row.field]);\n   if(!groups.has(key)) groups.set(key,[]);\n   groups.get(key).push(row);\n  }\n  if(row.unit && row.unit!==units[row.field]) unknown.push({id:row.id,reason:'单位待核'});\n }\n for(const group of groups.values()) {\n  if(group.length\u003c2)continue;\n  const conflict=new Set(group.map(row=>JSON.stringify([row.value,row.unit]))).size>1;\n  issues.push({kind:conflict?'同次随访原值冲突':'完全重复',ids:group.map(row=>row.id),action:conflict?'两条原值均待人工裁定':'向中心核实重复来源'});\n }\n const affected=[...new Set(issues.flatMap(issue=>issue.ids))];\n const held=new Set([...affected,...unknown.map(item=>item.id)]);\n return {rows:rows.length,issues,unknown,affected,qualified:rows.map(row=>row.id).filter(id=>!held.has(id))};\n}\nfunction comparison(){\n return source.map(row=>{\n  let why = '';\n  if(applied && row.id===2) why='人工裁定退出，保留原值';\n  else if(!result.qualified.includes(row.id)) {\n   why=[...result.issues.filter(x=>x.ids.includes(row.id)).map(x=>x.kind),...result.unknown.filter(x=>x.id===row.id).map(x=>x.reason)].join('／');\n  }\n  if(why) return {id:row.id,date:row.date,A:false,B:false,why};\n  const A=row.date\u003c=criteria.A,B=row.date\u003c=criteria.B;\n  why=A&&B?'在两个截止日内':B?'仅在写法 B 的截止日内':'超过两个截止日';\n  return {id:row.id,date:row.date,A,B,why};\n });\n}\nconst protocol = 'ks-registry-qc/v1';\nconst projectId = 'SIM-REG-HD-01';\nlet port, sequence = 0;\nfunction snapshot() {\n const excluded = applied ? [2] : [];\n return {\n  protocol, projectId, simulated: true, sequence,\n  validity: dirty ? 'stale' : 'current',\n  stage: dirty ? '待复算' : applied ? '已裁定并复算' : replied ? '待人工裁定' : asked ? '已询证' : reviewed ? '已核对原值' : '待核对原值',\n  activeSourceRows: source.filter(row=>!excluded.includes(row.id)).length,\n  counts: dirty ? null : {\n   currentRows:result.rows, problemGroups:result.issues.length, affectedRows:result.affected.length,\n   indeterminateItems:result.unknown.length, qualifiedRows:result.qualified.length\n  },\n  findings: dirty ? null : {problemGroups:result.issues, affectedRowIds:result.affected, indeterminateItems:result.unknown, qualifiedRowIds:result.qualified},\n  sourceRows: source.map(row=>({...row,source:sourceLabel(row),membership:excluded.includes(row.id)?'excluded':'active'})),\n  excludedSourceRowIds: excluded,\n  definition: dirty ? null : {cutoffs:criteria, rows:comparison()},\n  actions: trail\n };\n}\nfunction publish() {\n if(port){port.postMessage({type:'state',state:snapshot()});requestAnimationFrame(notifySize)}\n}\nfunction isAllowedParent(origin) {\n if(location.href==='about:srcdoc')return origin==='https://kidneysphereregistry.cn'||origin==='null'||origin==='file://' || /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?$/.test(origin);\n if(location.protocol==='file:')return origin==='null'||origin==='file://';\n return ['127.0.0.1','[::1]','localhost'].includes(location.hostname) && origin===location.origin;\n}\nif (window.parent !== window) window.addEventListener('message',event=>{\n const message=event.data;\n if (event.source!==window.parent || !isAllowedParent(event.origin) || event.ports.length!==1 || message?.protocol!==protocol\n    || message.type!=='attach' || message.projectId!==projectId || message.simulated!==true) return;\n if(port)port.close();\n port=event.ports[0];\n port.onmessage=event=>{\n  const request=event.data;\n  if(request?.type==='size'){notifySize();return}\n  if(request?.protocol!==protocol||request.projectId!==projectId)return;\n  if(request.type==='read')publish();\n if(request.type==='action'&&request.sequence===sequence){\n   if(request.action==='confirm'&&request.ack===true&&replied&&!dirty&&!applied){\n    $('decision').value='1';$('ack').checked=true;render();$('confirm').click();return\n   }\n   if(['locate','ask','reply','undo','recompute'].includes(request.action))$(request.action).click();\n }\n  if(request.type==='brief'&&!dirty)port.postMessage({type:'brief',sequence,html:auditReport()});\n  if(request.type==='show-source' && Number.isInteger(request.rowId) && source.some(row=>row.id===request.rowId)){\n   focusSource([request.rowId]);\n  }\n };\n publish();\n});\n\nfunction add(action,detail){trail.push({order:++sequence,action,detail});}\nfunction status(message){if(message)$('status').textContent=message; render(); publish();}\nfunction focusSource(ids){\n for(const tr of $('source-rows').children) tr.classList.toggle('marked',ids.includes(Number(tr.dataset.id)));\n const row=$('src-'+ids[0]);row.focus();row.scrollIntoView({block:'center'});\n}\nfunction markSource(id){const button=el('button','第 '+id+' 行');button.type='button';button.onclick=()=>focusSource([id]);return button;}\nfunction render(){\n const selected=$('decision').value;\n $('phase').textContent=dirty?'等待复算':applied?'已裁定并复算':replied?'等待人工裁定':asked?'已登记询证':reviewed?'已查看原值':'待核对原值';\n $('ask').disabled=!reviewed||asked;\n for(const id of ['locate','ask','reply','confirm','recompute'])$(id).classList.toggle('primary',id===(dirty?'recompute':applied?'':replied?'confirm':asked?'reply':reviewed?'ask':'locate'));\n $('reply').disabled=!asked||replied;\n $('decision').disabled=!replied||applied||dirty;\n $('ack').disabled=$('decision').disabled||selected!=='1';\n $('confirm').disabled=$('ack').disabled||!$('ack').checked;\n $('recompute').disabled=!dirty; $('undo').disabled=!applied; $('download').disabled=dirty;$('readable').disabled=dirty;\n $('comparison').hidden=!reviewed;\n $('evidence').textContent=replied?replyText:asked?'已登记 SIM-Q01，请模拟 A 中心核对两张来源表。本页没有发送消息。':'模拟中心尚未回复。两行先留在待核状态。';\n $('snapshot').textContent=dirty?'现有统计已失效':'复核快照 · 未锁版';\n const counts=dirty?['—','—','—','—','—']:[result.rows,result.issues.length,result.affected.length,result.unknown.length,result.qualified.length];\n $('metrics').replaceChildren(...['当前行','问题组','受影响行','不可判定项','合格行'].map((label,i)=>{\n  const box=el('div','');box.className='metric';box.append(el('strong',counts[i]),el('span',label));return box;\n }));\n $('source-rows').replaceChildren(...source.map(row=>{\n  const state=applied&&row.id===2?'退出分析集 · 原值保留':row.id\u003c=2&&!applied?'当前集 · 冲突待核':'当前集';\n  const tr=tableRow([row.id,row.center+'／'+row.subject,(row.visit||'缺访视')+'／'+row.date,row.field+' '+row.value+' '+row.unit,sourceLabel(row)+' · '+state]);\n  tr.id='src-'+row.id;tr.dataset.id=String(row.id);tr.tabIndex=-1;return tr;\n }));\n const rows=dirty?[tableRow(['—','等待复算','复算后更新'])]:[...result.issues,...result.unknown.filter(u=>!result.issues.some(x=>x.ids.includes(u.id))).map(u=>({ids:[u.id],kind:u.reason,action:'核对来源单位及数据字典'}))].map(issue=>{\n  const tr=tableRow(['',issue.kind,issue.action]);tr.firstChild.append(...issue.ids.map(markSource));return tr;\n });\n $('issues').replaceChildren(...rows);\n renderDefinition();\n $('trail').replaceChildren(...trail.map(event=>el('li',event.action+' · '+event.detail)));\n $('report-status').textContent=dirty?'当前统计已失效，复算后才能下载。':'报告含模拟原表、当前问题、定义对照及全部操作序号。未锁版。';\n}\nfunction renderDefinition(){\n if(dirty){$('definitions').replaceChildren();$('definition-counts').textContent='当前集有变更，复算后再比较。';return;}\n const rows=comparison();\n $('definition-counts').textContent='写法 A '+rows.filter(r=>r.A).length+'／'+result.rows+' 行 · 写法 B '+rows.filter(r=>r.B).length+'／'+result.rows+' 行';\n $('definitions').replaceChildren(...rows.map(item=>{\n  const row=tableRow(['',item.date,item.A?'纳入':'未纳入',item.B?'纳入':'未纳入',item.why]);\n  row.firstChild.append(markSource(item.id));if($('scenario').value==='diff'?item.A!==item.B:item[$('scenario').value.toUpperCase()])row.classList.add('marked');return row;\n }));\n}\n$('compare-rows').append(...source.slice(0,2).map(row=>tableRow([sourceLabel(row),row.id,row.value+' '+row.unit])));\n$('locate').onclick=()=>{if(!reviewed){reviewed=true;add('核对原值','打开第 1、2 行的不同来源');}status('已显示两份来源，请逐项核对后登记模拟询证。');};\n$('ask').onclick=()=>{if(!reviewed||asked)return;asked=true;add('登记模拟询证','SIM-Q01，第 1、2 行原值冲突');status('模拟询证已登记，可以查看中心回复。');};\n$('reply').onclick=()=>{if(!asked||replied)return;replied=true;add('收到模拟中心回执',replyText);status('请对照来源，人工选择后再确认。');};\n$('decision').onchange=()=>{\n $('ack').checked=false;\n const choice=$('decision').value;\n status(choice==='2'?'第 2 行与模拟中心回执不符。保留冲突，先继续核实。':choice==='hold'?'暂缓采用，冲突仍开放。':'请核对原值并勾选确认。');\n};\n$('ack').onchange=()=>render();\n$('confirm').onclick=()=>{\n if(!replied||applied||dirty||$('decision').value!=='1'||!$('ack').checked)return;\n applied=true;dirty=true;add('人工确认','模拟审核员采用第 1 行。第 2 行退出分析集，原值 4 L 保留。');status('修订已生效，旧统计失效，请复算。');\n};\n$('recompute').onclick=()=>{\n if(!dirty)return;\n result=audit(source.filter(row=>!applied||row.id!==2));dirty=false;\n add('复算','当前 '+result.rows+' 行，'+result.issues.length+' 个问题组。');status('复算完成。其余开放问题仍须核实。');\n};\n$('undo').onclick=()=>{\n if(!applied)return;\n applied=false;dirty=true;$('decision').value='';$('ack').checked=false;\n add('撤回修订','第 2 行回到当前集，保留原始值及既往操作。');status('已撤回。旧统计失效，请重新复算。');\n};\n$('scenario').onchange=renderDefinition;\n$('download').onclick=()=>{\n if(dirty)return;\n const report={scope:'内部原型 · 纯虚构 · 未锁版',original:source,currentExcluded:applied?[2]:[],result,definition:{cutoffs:criteria,rows:comparison()},trail};\n const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json;charset=utf-8'}));\n const link=el('a','');link.href=url;link.download='科研智能助手-模拟质控报告.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),500);\n};\nadd('打开内置样例','八行模拟原值只读，未作任何裁定。');\nrender();\nfunction escapeText(x){return String(x).replace(/&/g,'&amp;').replace(/\u003c/g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;')}\nfunction auditReport(){\n if(dirty)return;\n const compare=comparison(),on=k=>compare.filter(v=>v[k]).map(v=>v.id);\n const list=(keys,rows)=>'\u003ctable>\u003cthead>\u003ctr>'+keys.map(k=>'\u003cth>'+escapeText(k)+'\u003c/th>').join('')+'\u003c/tr>\u003c/thead>\u003ctbody>'+rows.map(row=>'\u003ctr>'+row.map(cell=>'\u003ctd>'+escapeText(cell)+'\u003c/td>').join('')+'\u003c/tr>').join('')+'\u003c/tbody>\u003c/table>';\n const countA=on('A').length,countB=on('B').length;\n const changes=compare.filter(r=>r.A!==r.B).map(r=>r.id);\n const stats=[['当前记录',result.rows],['问题组',result.issues.length],['涉及记录',result.affected.length],['不可判定项',result.unknown.length],['合格记录',result.qualified.length]];\n const query='请核对 A 中心 P001 的第 1 次随访（2026-03-02）。采集表为 3 L，交接表为 4 L。请确认本次超滤量及应采用的来源，并保留两份原始记录。';\n return '\u003c!doctype html>\u003chtml lang=\"zh-CN\">\u003chead>\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\u003cmeta http-equiv=\"Content-Security-Policy\" content=\"default-src \\'none\\';style-src \\'unsafe-inline\\';base-uri \\'none\\'\">\u003ctitle>血透随访质控报告 · 虚构样例\u003c/title>\u003cstyle>*{box-sizing:border-box}body{font:15px/1.65 -apple-system,BlinkMacSystemFont,\"PingFang SC\",\"Microsoft YaHei\",sans-serif;color:#173c3b;max-width:920px;padding:5vw 4vw;margin:auto}h1{font-size:28px;margin:7px 0}header{border-bottom:2px solid #09685c}small{color:#087063;font-weight:650}h2{font-size:18px;color:#085d52;margin:25px 0 9px}p{margin:5px 0 12px}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px 8px;border-bottom:1px solid #d6e3df;vertical-align:top;text-align:left;overflow-wrap:anywhere}th{background:#eaf5f0}tr{break-inside:avoid}aside{display:flex;flex-wrap:wrap;margin-top:16px;gap:8px}aside div{background:#ecf6f2;padding:10px 12px;flex:1;min-width:98px;font-size:13px}strong{font-size:22px;display:block}.note{font-size:13px;color:#4d6964}footer{border-top:1px solid #cadbd5;margin-top:22px;padding:12px 0;font-size:13px} @media(max-width:570px){td,th{font-size:12px;padding:6px 3px}h1{font-size:23px}}@media print{body{font-size:12px;padding:0}h1{font-size:21px}h2{font-size:16px;margin-top:16px;break-after:avoid}td,th{font-size:12px;padding:4px}table{break-inside:avoid}}\u003c/style>\u003c/head>\u003cbody>'+\n '\u003cheader>\u003csmall>KidneySphere　/　科研智能助手　·　内部模拟\u003c/small>\u003ch1>多中心血透随访质控报告\u003c/h1>\u003cp>八条原始记录　·　纯虚构　·　未锁版\u003c/p>\u003c/header>'+\n '\u003caside>'+stats.map(x=>'\u003cdiv>\u003cstrong>'+x[1]+'\u003c/strong>'+x[0]+'\u003c/div>').join('')+'\u003c/aside>\u003cp class=\"note\">问题组与不可判定项有重叠。各数字按记录行统计，不代表受试者人数。\u003c/p>'+\n '\u003ch2>01　中心询证与人工裁定\u003c/h2>\u003cp>模拟询证单 SIM-Q01　·　'+(asked?'已登记，未实际发送':'草稿，未发送')+'\u003c/p>\u003cp>'+query+'\u003c/p>'+\n '\u003cp>'+(replied?escapeText(replyText):'尚未取得模拟回执。')+'\u003c/p>\u003cp>'+(applied?'本批采用第 1 行。第 2 行退出分析集，原始记录完整保留。':'当前未采用修订，两条原值仍作为冲突保留。')+'\u003c/p>'+\n '\u003ch2>02　仍需处理的问题\u003c/h2>'+list(['源行','核对事项','下一步'],result.issues.map(x=>[x.ids.join('、'),x.kind,x.action]).concat(result.unknown.filter(x=>!result.issues.some(y=>y.ids.includes(x.id))).map(x=>[x.id,x.reason,'核对原单位和字段定义'])))+\n '\u003ch2>03　研究定义对照\u003c/h2>\u003cp>通过质控后，按 A（截至 3 月 3 日）纳入 '+countA+' 行，按 B（截至 3 月 4 日）纳入 '+countB+' 行。两者均含截止当天。差异来自第 '+changes.join('、')+' 行。\u003c/p>'+\n list(['行','中心 / 编号','原表字段与原值','A','B','判定依据'],source.map((r,i)=>[r.id,r.center+' / '+r.subject,r.field+' '+r.value+' '+r.unit,compare[i].A?'是':'否',compare[i].B?'是':'否',compare[i].why]))+\n '\u003ch2>04　操作记录\u003c/h2>'+list(['次序','操作','说明'],trail.map(v=>[v.order,v.action,v.detail]))+\n '\u003cfooter>胤域医学　·　科研数据整理演示。内容均为虚构，仅展示本次操作结果。\u003c/footer>\u003c/body>\u003c/html>';\n}\n$('readable').onclick=()=>{\n if(dirty)return;\n const url=URL.createObjectURL(new Blob([auditReport()],{type:'text/html;charset=utf-8'}));\n const link=el('a','');link.href=url;link.download='血透随访质控报告-模拟样例.html';link.click();setTimeout(()=>URL.revokeObjectURL(url),1500)\n};\n\n\nfunction notifySize(){if(port&&document.body.offsetHeight>20)port.postMessage({type:'height',height:document.body.offsetHeight+5})}\nnew ResizeObserver(notifySize).observe(document.body);\n\u003c/script>\n\u003c/body>\n\u003c/html>\n",directions=[{"cat":"遗传性肾病","title":"多囊肾（ADPKD）多中心登记","desc":"用统一的数据标准长期随访中国常染色体显性多囊肾病患者，描述临床特征、肾功能进展速度和托伐普坦使用现状，为子课题、基金申请和新药试验的可行性评估打基础。","extra":[["可能适合的中心",["有多囊肾专病门诊或较多多囊肾随访患者的肾内科","能定期随访血压、血肌酐和尿蛋白的中心；有磁共振或 CT 测量肾体积条件的更好"]],["建议优先准备的关键字段",["入组：诊断依据、家族史、高血压及确诊年龄、肾脏相关病史、肝囊肿、颅内动脉瘤筛查等（多囊肾入组字段草案，12 项）","随访：日期 / 血压 / 血肌酐 / 尿蛋白，系统自动计算 eGFR","用药与化验：托伐普坦起止与剂量、肝功能"]],["拟提供的支持（需协商确认）",["多囊肾病种模块、入组字段草案和“血管加压素V2受体拮抗剂”用药类别","协助起草病例报告表和数据字典，协助导入已有 Excel 资料","冻结数据版本、按中心的描述性汇总和多中心合并脚本"]]]},{"cat":"肾小球疾病","title":"IgAN 动态风险重分层多中心双向队列","desc":"活检后 6/12 个月的动态反应——蛋白尿达标、血尿缓解、eGFR 轨迹——能否比活检时基线资料更准确地预测 3–5 年肾脏结局？","extra":[["可能适合的中心",["单中心 IgAN 专科门诊或活检随访队列","有 6 / 12 月复诊记录的肾脏专科中心"]],["建议优先准备的关键字段",["基线 + 6/12 月时间窗：日期 / BP / Scr / UPCR / eGFR / 用药","Oxford MEST-C 病理（增强分析用，非必须）"]],["拟提供的支持（需协商确认）",["标准化 eCRF 与数据字典","核心字段完整率检查与补录建议","数据质控报告与冻结数据版本导出"]]]},{"cat":"肾小球疾病","title":"SPEED-IgAN · 靶向布地奈德 vs 口服甲泼尼龙 RCT","desc":"在有进展风险的原发性 IgAN 中，靶向释放布地奈德与口服甲泼尼龙相比，12 个月蛋白尿缓解率和安全性的差异。","extra":[["可能适合的中心",["具备 RCT 执行能力的肾内科中心","有完整入排筛选与随机分配流程的中心"]],["建议优先准备的关键字段",["随机分组信息 + 基线资料","随访核心四项：日期 / BP / Scr / UPCR","不良事件记录"]],["拟提供的支持（需协商确认）",["入排标准核查清单","随访到期与逾期名单、字段完整率追踪","安全性与蛋白尿数据的冻结版本导出"]]]},{"cat":"罕见病/高壁垒","title":"C3G 多中心前瞻性队列","desc":"C3 肾小球病（C3GN / DDD）的临床病理特征、补体谱、治疗实践与长期肾脏结局——真实世界多中心描述与预后分析。","extra":[["可能适合的中心",["有 C3G / DDD 诊断能力的病理科或肾内科中心","DDD 等罕见表型中心尤为欢迎"]],["建议优先准备的关键字段",["基线：年龄 / Scr / UPCR / C3/C4 / 病理分型","随访核心四项（随访 12–36 个月）"]],["拟提供的支持（需协商确认）",["数据字典与补体亚组分析模板","罕见表型中心专项支持与子分析设计"]]]},{"cat":"罕见病/高壁垒","title":"MGRS 单克隆免疫球蛋白相关肾损害多中心前瞻性登记","desc":"MGRS 的临床谱、病理类型、治疗选择（克隆靶向 vs 肾脏保护）与肾脏结局——建立多中心真实世界数据库。","extra":[["可能适合的中心",["有血液科-肾内科联合诊治能力的医疗中心","已开展克隆靶向治疗的参与中心优先"]],["建议优先准备的关键字段",["单克隆免疫球蛋白类型 / 浓度 + 病理分型","基线 Scr / UPCR + 治疗方案"]],["拟提供的支持（需协商确认）",["前瞻性登记 eCRF 与数据字典","克隆治疗反应随访模板","亚组分析方法学支持"]]]},{"cat":"肾小球疾病","title":"高危膜性肾病 RTX vs OBI 多中心观察性比较研究","desc":"在高危原发性膜性肾病中，首次 anti-CD20 治疗选择利妥昔单抗（RTX）还是奥比妥珠单抗（OBI），谁的缓解率更高、复发更少、安全性更好？","extra":[["可能适合的中心",["有膜性肾病规范随访能力的肾内科中心","0 / 3 / 6 / 12 月有时间点数据的中心"]],["建议优先准备的关键字段",["核心四项：0/3/6/12 月时间点的日期 / BP / Scr / UPCR","anti-PLA2R / 白蛋白 / CD19 可选（增强分析）"]],["拟提供的支持（需协商确认）",["核心四项（日期 / 血压 / 血肌酐 / 尿蛋白）完整即可参与主分析（拟议设计）","PLA2R 动态 / 免疫学 / 安全性子分析支持"]]]},{"cat":"透析/康复","title":"HD 透析起始频次真实世界登记","desc":"血液透析起始阶段透析频次的选择（每周 2 次 vs 3 次）对患者短中期临床结局、生活质量与院内资源利用的影响。","extra":[["可能适合的中心",["有透析中心的肾内科或血液净化科","覆盖不同透析频次实践模式的中心"]],["建议优先准备的关键字段",["HD 起始日期 / 起始频次 / 基线 Scr","主要临床结局（随访 12–24 个月）"]],["拟提供的支持（需协商确认）",["登记式 eCRF 与数据字典","资源利用与生活质量子分析模板"]]]},{"cat":"透析/康复","title":"REGAIN-PA · CKD / 透析患者体力活动干预实施研究","desc":"在 CKD 及透析患者中实施结构化体力活动干预的真实世界可行性、依从性及对临床指标（eGFR / 生活质量 / 肌力）的影响。","extra":[["可能适合的中心",["具备运动康复或肾脏康复专病门诊资源的中心","有透析患者规律随访体系的中心"]],["建议优先准备的关键字段",["CKD 分期 / 透析方式 + 体力活动基线评估","干预方案 + 随访核心四项（6–12 个月）"]],["拟提供的支持（需协商确认）",["实施型研究 eCRF 与干预方案模板","依从性追踪与长期透析结局子分析"]]]},{"cat":"糖尿病/代谢肾病","title":"DKD-ACCESS 糖尿病合并 CKD 平台队列","desc":"面向成人糖尿病合并 CKD 的多中心、分层准入、前瞻-回顾结合平台队列，聚焦器官保护治疗落实度、竞争风险与硬结局，支持不同数据能力层级的中心共同参与。","extra":[["可能适合的中心",["A 类站点：可提供 eGFR、UACR 或 dipstick protein、基础用药和转诊信息的筛查链条站点","B 类站点：可提供重复 Scr/eGFR，最好有重复 UACR 的标准随访站点","C 类站点：可提供眼底/视网膜病变、PROMs、样本库、超声或 cystatin C 等增强模块的站点"]],["建议优先准备的关键字段",["年龄、性别、糖尿病类型与病程","SBP / DBP、HbA1c","Scr / eGFR、UACR（无 UACR 时可先记录 dipstick protein）","血钾、白蛋白、血红蛋白","视网膜病变有/无、ASCVD / HF 有/无","现用药：ACEi/ARB、SGLT2i、GLP-1RA、finerenone/ns-MRA、statin、diuretics"]],["拟提供的支持（需协商确认）",["分层准入的 eCRF 与数据字典","关键字段完整率检查与补录建议","KDIGO G/A 风险分层与基础分析模板","诊疗链条（筛查—监测—转诊）描述与冻结数据版本导出","支持后续嵌套子研究与增强模块扩展"]]]},{"cat":"肾移植","title":"KTR-CARE China · 肾移植受者多中心真实世界长期随访队列","desc":"拟建立标准化、可扩展的肾移植受者长期随访数据库，研究移植物功能下降、严重感染与住院的可干预因素，并探索门诊可用的风险分层方法。同一母队列拟设多个子课题方向。","extra":[["可能适合的中心",["有肾移植患者长期随访基础的肾移植内科 / 肾内科","协作随访中心（不要求本中心开展移植手术）","无需具备 DSA、dd-cfDNA、protocol biopsy 等高端检测能力"]],["建议优先准备的关键字段",["Scr / eGFR、蛋白尿（每次随访）","免疫抑制方案：Tac/CsA/belatacept/mTORi；MPA/AZA；激素","Tac / CsA trough 水平","病史：排斥、BK、CMV、糖尿病、高血压、CVD","门诊血压、感染、住院、是否 biopsy-proven 排斥"]],["拟提供的支持（需协商确认）",["统一 CRF 与数据字典，最低变量集对应常规门诊记录","拟设子课题方向（移植物功能下降、蛋白尿、Tac 变异性、感染、代谢等）","方法学与统计支持（Cox / 竞争风险 / 时间依赖分析）","子课题申请机制（concept sheet），青年医生可申请牵头","建议每 3–6 个月门诊节奏更新，回顾+前瞻结合"]]]},{"cat":"腹膜透析","title":"PD-OPEN China · 中国腹膜透析开放协作平台研究","desc":"拟构建多中心、可扩展的腹膜透析平台队列，研究中心实践差异与患者结局（如 12 个月永久转 HD）的关系，并在此基础上开展感染对标、增量腹透、急诊起始等嵌套子研究。","extra":[["可能适合的中心",["A 类（核心队列）：有稳定 PD 门诊或住院管理团队，能判断主要结局","B 类（中心年度调查）：每年完成 1 次 10–15 分钟的中心实践调查","C 类（增强模块）：可提供 PROM、PET/RKF、容量管理、远程管理数据的中心"]],["建议优先准备的关键字段",["PD 起始日期、planned vs urgent 起始、既往 HD 暴露","处方类型：CAPD / APD；增量 vs 标准 PD","Hb、白蛋白、钾、磷、Scr；24 小时尿量或无尿状态","腹膜炎事件（日期、病原、是否拔管）、出口/隧道感染","转 HD 日期与原因、住院、死亡、移植"]],["拟提供的支持（需协商确认）",["分层准入 eCRF 与统一数据字典（支持 Excel / REDCap / 本地系统导出映射）","每季度反馈各中心缺失率、逻辑冲突与事件定义核查清单","拟议论文方向清单（需牵头团队确认，不承诺发表）","子课题申请机制（concept sheet），青年医生可申请牵头","数据质量目标（如核心变量完整率、主要终点缺失率）由牵头团队在方案中约定"]]]}];</script>
+<script>'use strict';
+const $=id=>document.getElementById(id),icons={
+file:'M5 3h10l4 4v14H5zM14 3v6h5M9 13h6m-6 4h4',arrow:'M4 12h16m-6-6 6 6-6 6',chev:'m9 6 6 6-6 6',calendar:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2',layers:'m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5',filter:'M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8M7 4h4v4H7zM14 10h4v4h-4zM9 16h4v4H9z',spark:'M11 3c1 7 2 8 9 9-7 1-8 2-9 9-1-7-2-8-9-9 7-1 8-2 9-9ZM19 2v5m-2.5-2.5h5',reset:'M4 4v6h6m-6 0a9 9 0 1 1 1 7',shield:'M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12l3 3 5-6',download:'M12 2v13M6 9l6 6 6-6M4 15v6h16v-6',close:'M6 6l12 12M6 18 18 6',check:'M4 12l5 5L20 6'};
+const ico=(k,w=19)=>`<svg aria-hidden="true" width="${w}" height="${w}" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`;
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+document.querySelectorAll('[data-icon]').forEach(e=>e.outerHTML=ico(e.dataset.icon));
+const routes=['home','directions','plans','help','start'],sections=[...document.querySelectorAll('#work>.ws-section')];
+let state=null,screen='home',port=null,versions=[],filter='all',scope='all',pick='steps',freezeBusy=false;
+const clean=()=>state&&state.validity==='current'&&!!state.counts;
+const goBtn=(to,t,cl='light')=>`<button class="${cl}" data-page="${to}">${t} ${ico('arrow',17)}</button>`;
+const marker=(t,cls='')=>`<span class="label ${cls}">${t}</span>`;
+const linkRows=rows=>rows.map(n=>`<button class="rowlink" data-src="${n}">第 ${n} 行</button>`).join(' ');
+function route(to){
+ if(!routes.includes(to)&&!sections.some(s=>s.id===to))to='home';
+ screen=to;const pub=routes.includes(to);
+ $('landing').hidden=$('publicNav').hidden=$('openDesk').hidden=!pub;
+ $('appCard').hidden=$('backHome').hidden=pub;
+ for(let id of routes)$(id).hidden=id!==to;
+ for(let s of sections)s.hidden=s.id!==to;
+ document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+to)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ if(!pub){const active=$('workspaceNav').querySelector('[aria-current]');if(active)$('workspaceNav').scrollLeft=active.offsetLeft-42}
+ if(location.hash!=='#'+to){try{history.pushState(null,'','#'+to)}catch{location.hash=to}}
+ if($('dialog').open)$('dialog').close();
+ window.scrollTo(0,0);if(to==='assistantPanel')port?.postMessage({type:'size'});
+}
+window.addEventListener('hashchange',()=>{const t=location.hash.slice(1)||'home';if(t!==screen)route(t)});
+$('category').innerHTML='<option value="">全部研究方向</option>'+[...new Set(directions.map(a=>a.cat))].map(v=>`<option>${esc(v)}</option>`).join('');
+function catalogue(){
+ const v=$('term').value.trim().toLowerCase(),category=$('category').value;
+ const hit=directions.filter(d=>(!category||d.cat===category)&&[d.title,d.cat,d.desc].join(' ').toLowerCase().includes(v));
+ $('found').textContent=hit.length+' / '+directions.length+' 项';
+ $('studies').innerHTML=hit.map(d=>`<details class="box"><summary><span class="small">${esc(d.cat)}　·　拟议</span><b>${esc(d.title)}</b></summary><div><p>${esc(d.desc)}</p>${d.extra.map(x=>`<b>${esc(x[0])}</b><ul>${x[1].map(i=>'<li>'+esc(i)+'</li>').join('')}</ul>`).join('')}<p class="faint">合作咨询　china@kidneysphere.com　·　仅供联系参考，未发送消息。</p></div></details>`).join('')||'<div class="box">没有匹配的研究方向。<button class="light" id="clear">清空筛选</button></div>';
+}
+$('term').oninput=$('category').onchange=catalogue;catalogue();
+function dialog(title,html){
+ $('detail').innerHTML=`<div class="line"><h2 id="dialogTitle">${title}</h2><button aria-label="关闭" data-close class="plain">${ico('close')}</button></div>${html}`;
+ if(!$('dialog').open)$('dialog').showModal();
+}
+function issueList(){
+ if(!clean())return [];
+ const f=state.findings;
+ return f.problemGroups.map(x=>({...x})).concat(f.indeterminateItems.filter(x=>!f.affectedRowIds.includes(x.id)).map(x=>({kind:x.reason,ids:[x.id],action:'核实指标名称、原始单位和字段定义'}))).sort((a,b)=>a.ids[0]-b.ids[0]);
+}
+const unresolved=()=>clean()?[...new Set(state.findings.affectedRowIds.concat(state.findings.indeterminateItems.map(x=>x.id)))]:[];
+const stale=()=>`<div class="box caution"><h2>统计待复算</h2><p>分析集刚发生变化，旧统计已经失效。复算后再查看问题、比较定义或保存新快照。</p>${goBtn('assistantPanel','去复算','primary')}</div>`;
+const table=(heads,rows)=>`<div tabindex="0" class="tablewrap${heads.length>4?' wide-table':''}"><table><thead><tr>${heads.map(v=>'<th>'+v+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map((x,i)=>'<td data-column="'+esc(heads[i])+'">'+x+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`;
+function renderIssues(){
+ const content=issueList().map((r)=>{
+ const sample=state.sourceRows.filter(x=>r.ids.includes(x.id)),a=sample[0];
+ return `<div class="problem"><div class="issuecopy"><b>${esc(r.kind)}</b><small>${a.center} 中心 · ${a.subject} · ${a.field}　${sample.map(s=>'<span style="white-space:nowrap">'+s.value+' '+s.unit+'</span>').join(' / ')}</small></div><div class="trace">${linkRows(r.ids)}</div>${r.ids.includes(1)?goBtn('assistantPanel','处理冲突','light'):`<button class="plain" data-inquiry="${a.id}">查看询证 ${ico('chev',15)}</button>`}</div>`;
+ }).join('');
+ return `<div class="box inbox"><div class="line"><h2>待核对清单</h2>${marker(issueList().length+' 项任务','warm')}</div>${content}<p class="note">按问题分组，另列未归入问题组的单位疑点。第 7 行既缺访视也无法判定，清单只列一次。</p></div>`;
+}
+function insight(s){
+ const c=s.counts,app=s.excludedSourceRowIds.length>0;
+ let parts=[`本批 ${c.currentRows} 行中有 ${c.qualifiedRows} 行通过质控。${app?'第 2 行已退出本次分析，原始记录仍在。':'A 中心的同一次随访出现 3 L 和 4 L，先查两张来源表。'}`,
+ `${c.affectedRows} 行涉及已归组问题。另有 ${c.indeterminateItems} 个不可判定项，其中第 7 行也在问题组中。去重后共 ${c.currentRows-c.qualifiedRows} 行待核对。`,
+ `将截止日从 3 月 3 日延至 3 月 4 日，符合条件的记录从 ${s.definition.rows.filter(r=>r.A).length} 行变为 ${s.definition.rows.filter(r=>r.B).length} 行。差异来自第 6 行，记录值为 0，保留该值。`];
+ return `<div class="box insight"><div class="inline"><span class="spark">${ico('spark',23)}</span><h2>科研智能助手</h2></div><div class="tabs">${['下一步','如何计数','口径变化'].map((x,i)=>`<button data-tip="${i}" aria-pressed="${i===+pick}">${x}</button>`).join('')}</div><p aria-live="polite">${parts[+pick]||parts[0]}</p>${goBtn(+pick===2?'exportSection':'assistantPanel',+pick===2?'查看对照':app?'查看裁定与复算':'打开科研助手','primary')}<div class="note">按当前模拟数据和固定规则整理</div></div>`;
+}
+function overview(){
+ if(!clean())return stale();
+ const c=state.counts, m=unresolved().length,pc=c.qualifiedRows/c.currentRows*100;
+ return `<div class="box stats"><button data-page="boardSection"><span>原始记录</span><b>${state.sourceRows.length}<small> 行</small></b><small>两中心模拟汇总</small></button><button data-page="issuePanel"><span>问题组</span><b>${c.problemGroups}<small> 组</small></b><small>涉及 ${c.affectedRows} 行</small></button><button data-page="issuePanel"><span>待核对记录</span><b class="amber">${m}<small> 行</small></b><small>含不可判定项，已去重</small></button><button data-page="exportSection"><span>通过质控</span><b>${c.qualifiedRows}<small> / ${c.currentRows} 行</small></b><small>当前分析集<span class="narrowRate"> · ${Number(pc.toFixed(1))}%</span></small></button><div class="ring" style="--q:${pc}%"><strong>${Number(pc.toFixed(1))}%</strong></div></div><div class="grid">${renderIssues()}<div class="stack">${insight(state)}<div class="box mini"><div class="line"><h3>最近操作</h3>${goBtn('auditPanel','查看记录','plain')}</div><p>${esc(state.actions.at(-1).detail)}</p></div></div></div>`;
+}
+function board(){
+ const R=state.sourceRows.filter(r=>(scope==='all'||scope===r.center)&&(filter==='all'||unresolved().includes(r.id)));
+ $('rows').innerHTML=table(['源行','中心 / 研究编号','访视','记录日期','字段','原值','处理状态'],R.map(r=>[linkRows([r.id]),r.center+' / '+r.subject,r.visit||'缺失',r.date,r.field,r.value+' '+r.unit,r.membership==='excluded'?marker('退出分析'):!clean()?marker('待复算','warm'):unresolved().includes(r.id)?marker('待核对','warm'):marker('通过','green')]))+`<p class="note">本次显示 ${R.length} 行。${R.length?'':'可取消“仅看待核对”或切换中心。'}研究编号仅在中心和项目内唯一，A、B 两个中心的 P001 分开处理。</p>`;
+}
+function source(id){
+ const r=state.sourceRows.find(x=>x.id===id);
+ if(!r)return;
+ const why=clean()?state.definition.rows.find(x=>x.id===id).why:'调整后待复算';
+ dialog('原始记录 · 第 '+id+' 行',`<div class="record"><strong>${r.field}　${r.value} ${r.unit}</strong><p>${r.source}</p><p>${r.center} 中心 / ${r.subject}　·　${r.visit?'第 '+r.visit+' 次随访':'缺少访视编号'}　·　${r.date}</p></div><p>当前记录　${r.membership==='excluded'?'退出分析集，原值保留':'保留在当前集'}</p><p>判定依据　${esc(why)}</p>${id<3?goBtn('assistantPanel','查看两份来源','primary'):''}`);
+}
+function inquiry(id){
+ const msgs={4:'同一场次的时长 240 min 在第 4、5 行各出现一次。请核对是否源自同一场次，并说明应保留哪条记录及依据。',7:'第 7 行干体重记录缺少访视编号。请查阅随访表，确认对应访视或说明缺失原因。',8:'第 8 行缺少可确认的指标定义和单位。请查阅原始报告，回复指标全称、数值和单位。'};
+ const r=state.sourceRows.find(x=>x.id===id);if(!msgs[id]||!r)return;
+ const content=`请 ${r.center} 中心核对 ${r.subject} 在 ${r.date} 的随访记录。${msgs[id]}`;
+ dialog('中心询证草稿',`<p class="record">${content}</p><p class="note">仅生成虚构草稿，没有发出消息。该项仍待核实。</p><button class="primary" id="saveDraft">下载草稿</button>`);
+ $('saveDraft').onclick=()=>download('模拟询证-第'+id+'行.txt','模拟询证草稿 · 未发送\n'+content,'text/plain');
+}
+function drawLog(){
+ $('auditList').innerHTML=`<div class="box"><div class="line"><h2>质控操作记录</h2>${marker(state.actions.length+' 步')}</div>${state.actions.slice().reverse().map(a=>`<div class="logrow"><b>${String(a.order).padStart(2,'0')}</b><div><strong>${esc(a.action)}</strong><small>${esc(a.detail)}</small></div></div>`).join('')}<p class="note">只记录本次模拟质控操作。创建的快照请在“导出与快照”中查看。</p></div>`;
+}
+function compare(s){
+ const a=s.definition.rows.filter(r=>r.A).length,b=s.definition.rows.filter(r=>r.B).length;
+ return `<div class="compare"><div><small>口径 A　截至 03/03</small><b>${a} 行</b></div>${ico('arrow')}<div><small>口径 B　截至 03/04</small><b>${b} 行</b></div></div><p>多纳入第 6 行。该行的超滤量记录为 0 L，按原值保留。</p><p class="note">仅比较通过质控且不晚于截止日的记录。按行统计，同一人可能有多条记录。</p>`;
+}
+const download=(name,data,type)=>{const u=URL.createObjectURL(new Blob([data],{type:type+';charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),2000)};
+async function freeze(){
+ if(freezeBusy||!clean())return;
+ const v=state,raw=JSON.stringify(v,null,2);freezeBusy=true;$('freeze').disabled=true;
+ try{
+ const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw));
+ if(state!==v||!clean())return;
+ const checksum=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+ if(!versions.some(r=>r.checksum===checksum))versions.unshift({label:'V'+(versions.length+1),raw,checksum,data:JSON.parse(raw)});
+ }catch{dialog('快照未保存','当前浏览器无法生成校验值。请用本地 Chrome 或 Safari 打开，不会生成未核实的快照。')}
+ finally{freezeBusy=false;exportsPanel()}
+}
+function exportsPanel(){
+ const same=clean()&&versions.some(v=>v.raw===JSON.stringify(state,null,2));
+ $('exports').innerHTML=`<div class="grid"><div class="stack">${clean()?`<div class="box"><div class="line"><h2>研究定义对照</h2>${marker('本次模拟数据')}</div>${compare(state)}<div class="inline"><button class="primary" id="freeze" ${same||freezeBusy?'disabled':''}>${ico('layers')}${same?'已保存当前快照':'保存模拟快照'}</button><button class="outline" id="brief">下载可读报告</button></div></div>`:stale()}<div class="box"><h2>数据快照</h2>${versions.map((r,i)=>`<div class="version"><div><b>${r.label}　·　${r.data.counts.problemGroups} 个问题组</b><small>${r.data.counts.qualifiedRows} / ${r.data.counts.currentRows} 行通过　·　校验值 ${r.checksum.slice(0,10)}…</small></div><button class="light" data-version="${i}">对照</button><button class="outline" data-json="${i}">下载 JSON</button></div>`).join('')||'<p>还没有快照。先保存当前结果，再修改或撤回，便能比较两个版本。</p>'}</div></div><aside class="box"><h2>快照里有什么？</h2><p>保留 8 行原值、当前分析集、质控判定、研究定义和操作记录。快照创建后，后续裁定不会覆盖旧版。</p><p>有未处理问题也可保存，用于交接。保存快照不代表研究数据已通过审核。</p><p class="note">快照只保留在当前页面。下载后可用页面显示的 SHA-256 核对 JSON 原文。此处不生成正式分析包。</p></aside></div>`;
+}
+function version(i){
+ const v=versions[i],cols=[['当前行','currentRows'],['问题组','problemGroups'],['涉及行','affectedRows'],['不可判定项','indeterminateItems'],['合格行','qualifiedRows']];
+ dialog(v.label+' 与当前集',table(['统计项',v.label,'当前'],cols.map(([l,k])=>[l,v.data.counts[k],clean()?state.counts[k]:'待复算']))+`<p class="note">快照 SHA-256</p><code>${v.checksum}</code><p>快照中退出分析集的源行　${v.data.excludedSourceRowIds.join('、')||'无'}</p><button class="primary" data-json="${i}">下载 ${v.label} 原文</button>`);
+}
+function render(){
+ $('homeStage').textContent=state.stage==='待核对原值'?'待核对':state.stage;
+ $('homeStage').className='label '+(clean()&&state.excludedSourceRowIds.length?'green':'warm');
+ $('homeAction').textContent=!clean()?'返回科研助手复算':state.excludedSourceRowIds.length?'回看原值与裁定':'用科研助手核对来源';
+ $('wait').hidden=true;$('work').hidden=false;$('stage').textContent=state.stage;
+ $('projectOverview').innerHTML=overview();
+ $('issueSummary').innerHTML=clean()?`<p>${state.counts.problemGroups} 个问题组，涉及 ${state.counts.affectedRows} 行。另有 ${state.counts.indeterminateItems} 个不可判定项，两类有重叠。</p>`:'';
+ $('issueList').innerHTML=clean()?renderIssues():stale();
+ $('pending').disabled=!clean();if(!clean()){filter='all';$('pending').checked=false}
+ $('assistantNote').innerHTML=clean()?`<b>${state.counts.problemGroups} 个问题组</b>　·　${state.counts.qualifiedRows} / ${state.counts.currentRows} 行通过质控`:'旧统计已失效，请复算后再导出。';
+ board();drawLog();exportsPanel();review();
+}
+function bind(){
+ const ch=new MessageChannel();port?.close();port=ch.port1;
+ port.onmessage=e=>{
+ const m=e.data;if(m.type==='height'){if(Number.isFinite(m.height))$('component').style.height=Math.min(5600,Math.max(410,Math.ceil(m.height)))+'px';return}
+ if(m.type==='brief'&&clean()&&m.sequence===state.sequence&&typeof m.html==='string')download('血透随访质控报告-模拟.html',m.html,'text/html');
+ if(m.type!=='state')return;
+ const x=m.state;
+ if(!x||x.projectId!=='SIM-REG-HD-01'||!x.simulated||x.protocol!=='ks-registry-qc/v1'||x.sourceRows?.length!==8||!Array.isArray(x.actions)||!['current','stale'].includes(x.validity)||state&&x.sequence<state.sequence)return;
+ state=x;render()
+ };
+ $('component').contentWindow.postMessage({protocol:'ks-registry-qc/v1',projectId:'SIM-REG-HD-01',type:'attach',simulated:true},'*',[ch.port2]);
+}
+$('component').onload=bind;
+$('component').srcdoc=component;
+setTimeout(()=>{if(!state)$('wait').textContent='未能载入质控组件。请在本地 Chrome 中重新打开此文件，当前没有生成统计。'},4000);
+$('center').onchange=e=>{scope=e.target.value;board()};
+$('pending').onchange=e=>{filter=e.target.checked?'pending':'all';board()};
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,a');if(!b||b.disabled)return;
+ const d=b.dataset;
+ if(b.matches('a[href^="#"]')){e.preventDefault();route(b.hash.slice(1));return}
+ if(d.page)return route(d.page);
+ if(d.src)return source(+d.src);
+ if(d.inquiry)return inquiry(+d.inquiry);
+ if(d.tip!==undefined){pick=d.tip;$('projectOverview').innerHTML=overview();return}
+ if(d.close!==undefined)return $('dialog').close();
+ if(d.version!==undefined)return version(+d.version);
+ if(d.json!==undefined){const v=versions[+d.json];return download('模拟血透快照-'+v.label+'.json',v.raw,'application/json')}
+ if(b.id==='freeze')return freeze();
+ if(b.id==='brief'&&clean())port.postMessage({type:'brief',protocol:state.protocol,projectId:state.projectId});
+ if(b.id==='restart')dialog('重新开始演示？','<p>清除本页所有模拟操作、自助练习记录和快照，保留已下载的文件。</p><button class="outline" data-close>取消</button> <button id="yesReset" class="primary">重新开始</button>');
+ if(b.id==='yesReset')location.reload();
+ if(b.id==='makePlan')download('科研试点沟通清单.txt','肾域·科研　试点沟通清单\n\n1. 研究目标与我方希望解决的问题\n2. 拟合作中心数量、预估队列规模及随访频次\n3. 数据形式、字段字典和虚构样表\n4. 希望获得的结果与交付时间\n5. 研究授权、伦理与可用数据边界，分别与本机构确认\n6. 试点验收建议：能否追到原值、重算并复现同版结果？\n\n合作咨询　china@kidneysphere.com\n初步沟通请勿附上患者记录。本文件不会自动提交。','text/plain');
+ if(b.id==='clear'){$('term').value=$('category').value='';catalogue()}
+});
+pick=0;route(location.hash.slice(1)||'home');
+
+const models=[
+ {key:'HD',name:'血液透析随访',question:'超滤量记录完整吗？',main:'超滤量',unit:'L',vals:['0','1.5','2.5','3','4','未记录'],extra:'透析时长',eu:'min',ev:['180','210','240']},
+ {key:'CKD',name:'慢性肾脏病随访',question:'血肌酐变化了多少？',main:'血肌酐',unit:'μmol/L',vals:['82','96','110','118','125','未记录'],extra:'尿白蛋白 / 肌酐比',eu:'mg/g',ev:['35','68','120']},
+ {key:'KTR',name:'肾移植受者随访',question:'哪些随访缺少体重记录？',main:'体重',unit:'kg',vals:['54','59','60','62','66','未记录'],extra:'收缩压',eu:'mmHg',ev:['110','118','130']}
+];
+let step=0,mid=0,extra=true,entries=[],draftRow=null,editing=-1;
+const steps=['选研究问题','确定字段','试填随访','查看结果'];
+const headers=()=>['中心代码','研究编号','访视','随访日期',models[mid].main+'（'+models[mid].unit+'）',...(extra?[models[mid].extra+'（'+models[mid].eu+'）']:[])];
+const reasons=()=>['跨中心同一编号分开统计','使用研究编号，不收集姓名和病案号','区分首次与后续记录','按实际记录日期排序','选择数值或注明未记录，不能用 0 代替缺失',...(extra?['可选信息，空缺时不填 0']:[])];
+const drop=(j,vs)=>`<label>${headers()[j]} ${j<5?'<small>必填</small>':'<small>可选</small>'}<select id="v${j}" aria-describedby="msg" data-input="${j}"><option value="">请选择</option>${vs.map(v=>`<option ${draftRow?.[j]===v?'selected':''}>${v}</option>`).join('')}</select></label>`;
+const empty=()=>['A','R001','首次','2026-03-01','',''];
+const next=(j,t)=>`<button class="primary" data-step="${j}">${t} ${ico('arrow',16)}</button>`;
+function csv(arr){return '\uFEFF'+arr.map(a=>a.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(',')).join('\r\n')+'\r\n'}
+function summary(){
+ const m=models[mid],vals=entries.filter(r=>r[4]!=='未记录').map(r=>+r[4]),people=new Set(entries.map(r=>r[0]+'|'+r[1])),hits=[];
+ for(const id of people){
+ const rows=entries.filter(r=>r[0]+'|'+r[1]===id).sort((x,y)=>x[3].localeCompare(y[3]));
+ if(rows.length===2&&rows.every(r=>r[4]!=='未记录'))hits.push([id.replace('|',' / '),rows[0][4],rows[1][4],+(+rows[1][4]- +rows[0][4]).toFixed(2)])}
+ const desc=`共 ${people.size} 个研究编号（按中心区分），保存 ${entries.length} 条随访。已保存记录中，${m.main}有值 ${vals.length} 条，未记录 ${entries.length-vals.length} 条（有数值的记录占比 ${+(100*vals.length/entries.length).toFixed(1)}%）。${extra?m.extra+'缺失 '+entries.filter(r=>!r[5]).length+' 条。':''}`;
+ const compare=hits.length?`<h3>同一研究对象的变化（${m.unit}）</h3>${table(['中心 / 编号','首次','复访','差值'],hits)}`:'<p>还没有同一中心、同一编号且两次都有数值的记录，暂不计算变化。</p>';
+ return `<p>${desc}</p>${compare}<p class="note">只汇总已保存的样例，无法据此判断应随访人数、实际完成率或治疗效果。</p>`
+}
+function wizard(){
+ const m=models[mid],has=entries.length>0;
+ const lead=`<div class="line"><span class="eyebrow">自助科研 · 模拟练习</span><button class="plain" data-page="help">使用帮助 ${ico('chev',15)}</button></div><div class="flow">${steps.map((t,i)=>`<span class="${step===i?'now':step>i?'done':''}"><b>${step>i?'✓':i+1}</b>${t}</span>`).join('')}</div>`;
+ const base=`<div class="line"><span class="label">${m.name}</span><button class="plain" data-new="1">另选研究问题</button></div><h2>${m.question}</h2>`;
+ let inner;
+ if(step===0)inner=`<h1>您想回答什么问题？</h1><p>选择一个接近您研究目标的例子，系统会列出需要收集的字段。只需模拟数据就能走完练习。</p><div class="models">${models.map((m,i)=>`<button class="box" data-model="${i}"><span class="label">${m.name}</span><b>${m.question}</b><span class="jump">使用这个模板 ${ico('arrow',16)}</span></button>`).join('')}</div>`;
+ if(step===1)inner=`<section class="box">${base}<p>保留五项必填字段。可选字段仅在研究需要时收集。</p><div class="dlist">${headers().slice(0,5).map((h,i)=>`<div><b>${h}</b><small>${reasons()[i]}</small></div>`).join('')}<label><b><input type="checkbox" id="extra" ${extra?'checked':''}> ${m.extra}（${m.eu}）</b><small>可选。仅作补充描述</small></label></div><div class="inline">${next(2,'试填第一条记录')}<button class="outline" data-take="empty">下载练习空表</button></div></section>`;
+ if(step===2)inner=`<section class="box">${base}<p>${editing>=0?'修改模拟记录。保存前仍保留原值。':has?'同一编号可填首次、复访各一次。继续添加时可换研究编号。':'已填好示例编号和日期。请选择模拟数值，确实缺失时可选“未记录”。'}仅使用下列选项。</p><div class="formgrid">${drop(0,['A','B'])}${drop(1,['R001','R002','R003'])}${drop(2,['首次','复访'])}${drop(3,['2026-03-01','2026-04-01','2026-05-01','2026-06-01'])}${drop(4,m.vals)}${extra?drop(5,m.ev):''}</div><div id="msg" role="alert"></div><div class="inline"><button class="primary" id="saveVisit">核对并保存 ${ico('check',17)}</button><button class="outline" id="fillSample">填入示例值</button><button class="plain" data-step="${has?3:1}">${has?'取消，返回结果':'返回调整字段'}</button></div></section>`;
+ if(step===3)inner=`<section class="box">${base}${summary()}<div class="line"><h3>已保存的模拟记录</h3><button class="light" id="another">＋ 再添一次随访</button></div>${table([...headers(),'操作'],entries.map((r,j)=>[...r.slice(0,headers().length).map(v=>v||'未记录'),`<button class="plain" data-edit="${j}">修改</button>`]))}
+ <p>空模板只有列名。要带走本次填写的内容，请下载模拟数据或汇总报告。</p><div class="inline"><button class="primary" data-take="empty">下载练习空表</button><button class="outline" data-take="dict">字段说明</button><button class="outline" data-take="filled">模拟数据</button><button class="outline" data-take="report">汇总报告</button></div></section>
+ <div class="box line"><div><b>如果两张表上的数字不一致怎么办？</b><small style="display:block">用另一份多中心血透样例练习核查冲突。您的练习数据保持独立。</small></div>${goBtn('overviewSection','练习进阶质控')}</div>`;
+ $('start').innerHTML=lead+inner+`<p class="note">练习记录仅在本页保留，刷新前请先下载。练习表不能直接导入工作台。正式登记请使用工作台提供的原表头及单位。</p><p class="note" id="toRegistry">准备好后，<a rel="noopener noreferrer" target="_blank" href="/staff#selfResearch">打开正式工作台 ↗</a>。练习记录不会带入正式项目。</p>`;
+ $('openDesk').textContent='模拟工作台';
+ const jump=$('myStudy');jump.firstChild.textContent=step?'继续我的研究 ':'开始我的研究 ';
+}
+function saveVisit(){
+ const row=draftRow.slice(),wrong=(j,t)=>{$('msg').textContent=t;$('v'+j).setAttribute('aria-invalid','true');$('v'+j).focus()};
+ document.querySelectorAll('[data-input]').forEach(x=>x.removeAttribute('aria-invalid'));
+ for(let j=0;j<5;j++)if(!row[j])return wrong(j,'请先选择'+headers()[j]+'。未保存，不会把空白当作零。');
+ const other=entries.filter((r,i)=>i!==editing&&r[0]===row[0]&&r[1]===row[1]);
+ if(other.some(r=>r[2]===row[2]))return wrong(2,'同一中心和编号已有这次访视。请修改原记录或选择另一次访视。');
+ if(other.some(r=>row[2]==='首次'?row[3]>=r[3]:row[3]<=r[3]))return wrong(3,'复访日期应晚于首次，请核对两次日期。未更改原记录。');
+ if(!extra)row[5]='';
+ if(editing<0)entries.push(row);else entries[editing]=row;
+ step=3;editing=-1;draftRow=null;wizard();scrollTo(0,0);
+}
+function take(type){
+ const m=models[mid],prefix='肾域-'+m.key+'-';
+ if(type==='report'&&entries.length){
+ const report='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>模拟随访汇总</title><style>body{max-width:900px;font:16px/1.8 system-ui,sans-serif;color:#153353;margin:5vw auto;padding:14px}table{border-collapse:collapse;width:100%}.tablewrap{overflow:auto}td,th{padding:10px;text-align:left;border-bottom:1px solid #ccd8e5;white-space:nowrap}th{background:#e9f1ff}small,.note{color:#617789;font-size:14px}h1{font-size:24px}@media(max-width:650px){.wide-table thead{display:none}.wide-table table,.wide-table tbody,.wide-table tr{display:block}.wide-table tr{margin:12px 0;border:1px solid #dae3f0}.wide-table td{display:flex;white-space:normal;gap:10px;justify-content:space-between}.wide-table td:before{content:attr(data-column);color:#557087}}</style><body><small>肾域·科研　/　模拟练习结果 · 未入库 · 未冻结</small><h1>'+m.question+'</h1>'+summary()+'<h3>本次记录</h3>'+table(headers(),entries.map(r=>r.slice(0,headers().length).map(x=>esc(x||'未记录'))))+'<p class="note">全部为虚构资料。差值为复访减首次，只比较同中心同编号的两次记录。</p></body></html>';
+ download(prefix+'模拟汇总.html',report,'text/html');return;
+ }
+ let list=[headers()],file='模拟练习空表';
+ if(type==='filled'){list.push(...entries.map(r=>r.slice(0,headers().length)));file='模拟记录'}
+ if(type==='dict'){list=[['字段','要求','说明'],...headers().map((h,i)=>[h,i<5?'必填':'可选',reasons()[i]])];file='字段说明'}
+ download(prefix+file+'.csv',csv(list),'text/csv');
+}
+document.addEventListener('change',e=>{
+ const t=e.target;if(t.id==='extra')extra=t.checked;
+ if(t.dataset.input!==undefined){draftRow[+t.dataset.input]=t.value;t.removeAttribute('aria-invalid');$('msg').textContent=''}
+ if(t.id==='choice'||t.id==='acknowledge'){
+  const c=$('choice').value;if(t.id==='choice')$('acknowledge').checked=false;
+  $('acknowledge').disabled=c!=='1';$('approve').disabled=c!=='1'||!$('acknowledge').checked;
+  $('reason').textContent=c==='2'?'第 2 行和回执不符。请核对原件或暂缓。':c==='hold'?'暂缓采用，冲突保持开放。':c==='1'?'将采集表记录纳入分析，原表的 4 L 仍保留。':'请选择一条记录或暂缓。';
+ }
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset;
+ if(d.model!==undefined){mid=+d.model;step=1;extra=true}
+ else if(d.step!==undefined){step=+d.step;if(step===2)draftRow=empty();editing=-1}
+ else if(d.new){if(entries.length&&!d.purge)return dialog('另选研究问题？','<p>当前模拟研究将清空。需要保留时请先下载记录。</p><button class="outline" data-close>返回</button> <button class="primary" data-new="1" data-purge="1">清空并继续</button>');$('dialog').close();step=0;editing=-1;entries=[];draftRow=null}
+ else if(b.id==='saveVisit')return saveVisit();
+ else if(b.id==='fillSample'){const m=models[mid];draftRow[4]=m.vals[draftRow[2]==='复访'?2:1];if(extra)draftRow[5]=m.ev[0]}
+ else if(b.id==='another'){const last=entries.at(-1);const full=entries.some(r=>r[0]===last[0]&&r[1]===last[1]&&r[2]==='复访');const dates=['2026-03-01','2026-04-01','2026-05-01','2026-06-01'];const fresh=['R001','R002','R003'].find(id=>!entries.some(r=>r[0]===last[0]&&r[1]===id));draftRow=full?[last[0],fresh||'','首次',dates[0],'','']:[last[0],last[1],'复访',dates.find(x=>x>last[3])||'','',''];step=2;editing=-1}
+ else if(d.edit!==undefined){editing=+d.edit;draftRow=entries[editing].slice();step=2}
+ else if(d.take)return take(d.take);
+ else if(d.action){
+  if(d.action==='confirm'&&(!$('acknowledge').checked||$('choice').value!=='1'))return;
+  port.postMessage({type:'action',action:d.action,sequence:state.sequence,projectId:state.projectId,protocol:state.protocol,ack:d.action==='confirm'});return
+ }else return;
+ wizard();scrollTo(0,0)
+});
+function review(){
+ const a=state.stage,applied=state.excludedSourceRowIds.length>0;
+ const action=(id,label,cl='primary')=>`<button class="${cl}" data-action="${id}">${label}</button>`;
+ let stepHtml='';
+ if(a==='待核对原值')stepHtml='<p>两份表记录的是同一次随访，先核对原始数字和来源。</p>'+action('locate','核对两条原始记录');
+ else if(a==='已核对原值')stepHtml='<p>两份记录不能同时采用。请向 A 中心核实这次超滤量，并说明以哪份原表为准。</p>'+action('ask','登记模拟询证');
+ else if(a==='已询证')stepHtml='<p>询证已登记，编号 SIM-Q01。演示仅使用预设回执，不发出消息。</p>'+action('reply','查看中心模拟回执');
+ else if(a==='待人工裁定')stepHtml=`<p>请选择本次分析所依据的记录。</p><select id="choice" aria-label="本次裁定"><option value="">请选择</option><option value="1">采用采集表 · 3 L</option><option value="2">采用交接表 · 4 L</option><option value="hold">暂缓，继续核实</option></select><p id="reason" role="status"></p><label><input type="checkbox" id="acknowledge" disabled> 已核对两份原值和模拟回执</label><p><button class="primary" id="approve" data-action="confirm" disabled>人工确认</button></p>`;
+ else if(!clean())stepHtml='<p>当前分析集已经改变。重新统计后才可下载新报告或保存快照。</p>'+action('recompute','复算当前分析集');
+ else stepHtml=`<p>已采用 3 L，原值 4 L 保留在第 2 行。问题组从 3 组减为 2 组。</p><div class="inline">${goBtn('exportSection','查看结果与快照','primary')}${action('undo','撤回修订','outline')}</div>`;
+ const reply=state.actions.find(x=>x.action==='收到模拟中心回执');
+ $('review').innerHTML=`<div class="grid"><div class="box"><h2>同一次随访，超滤量填了两个数</h2><p>A 中心 / P001　·　第 1 次随访　·　2026-03-02</p><div class="pair"><div><small>采集表 · 第 1 行</small><b>3 <span>L</span></b></div><div><small>交接表 · 第 2 行</small><b>4 <span>L</span></b></div></div>${reply?'<p class="record">'+esc(reply.detail)+'</p>':''}<div class="inline">${linkRows([1,2])}</div></div><div class="box insight"><h2>${ico('spark')} 科研智能助手</h2>${stepHtml}</div></div>`;
+}
+wizard();if(state)review();
+</script></body></html>

@@ -67,6 +67,7 @@
       .ws-links{gap:4px 12px}
     }
   </style>
+  <link rel="stylesheet" href="/lib/self-research.css?v=3"/>
 </head>
 <body>
   <div class="container">
@@ -145,8 +146,12 @@
     <template id="authGatedTpl">
 
     <div class="card" id="appCard" data-testid="workspace-card" style="display:none">
-      <nav id="workspaceNav" aria-label="工作台导航"><strong id="currentProjectLabel">请先选择或创建项目</strong><a href="#projectSection">项目</a><a href="#overviewSection">概览</a><a href="#boardSection">随访看板</a><a href="#patientsSection">新增患者</a><a href="#issuePanel">数据质控</a><a href="#auditPanel">修改记录</a><a href="#importSection">批量导入</a><a href="#exportSection">导出与快照</a><a href="#extrasSection">附加数据</a><a href="/user-manual-cn" target="_blank" rel="noopener">帮助</a></nav>
+      <nav id="workspaceNav" aria-label="工作台导航"><strong id="currentProjectLabel">请先选择或创建项目</strong><a hidden id="researchNav" href="#selfResearch">自助科研</a><a href="#projectSection">项目</a><a href="#overviewSection">概览</a><a href="#boardSection">随访看板</a><a href="#patientsSection">新增患者</a><a href="#issuePanel">数据质控</a><a href="#auditPanel">修改记录</a><a href="#importSection">批量导入</a><a href="#exportSection">导出与快照</a><a href="#extrasSection">附加数据</a><a href="/user-manual-cn" target="_blank" rel="noopener">帮助</a></nav>
 
+      <details hidden id="selfResearch" class="ws-fold">
+        <summary>自助科研向导<span>建项目 · 登记数据 · 检查问题 · 冻结导出</span></summary>
+        <div id="researchSteps"></div>
+      </details>
       <!-- ===== 项目 ===== -->
       <section id="projectSection" class="ws-section is-first" aria-labelledby="projectHeading">
         <div class="ws-section-head">
@@ -1060,7 +1065,7 @@
   <script src="/lib/error-logger.js?v=registry-20261103-cn-v11"></script>
   <script src="/config.js?v=registry-20261103-cn-v11"></script>
   <script src="/lib/vendor/jszip.min.js?v=registry-20261103-cn-v11"></script>
-  <script type="module" src="/staff.js?v=registry-20261103-cn-v11"></script>
+  <script type="module" src="/staff.js?v=registry-self-v3"></script>
   <footer class="site-footer">
     <div>微信：GlomConChina1 · 邮箱：<a href="mailto:china@kidneysphere.com">china@kidneysphere.com</a></div>
     <div style="margin-top:4px">© 2025–2026 上海胤域医学科技有限公司 · 肾域·科研 · <a href="/security">安全合规</a> · <a href="/privacy">隐私政策</a> · <a href="/terms">用户协议</a> · <a href="/disclaimer">免责声明</a> · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">沪ICP备2026008040号-1</a> · <a href="https://beian.mps.gov.cn/#/query/webSearch?code=37091102000922" target="_blank" rel="noopener">鲁公网安备37091102000922号</a></div>

@@ -258,7 +258,30 @@ async function refreshAfterMemberChange(changed){
   catch(e){if(currentContext(op))toast('随访链接状态读取失败，请刷新后核对：'+registryErrorMessage(e));}
 }
 
+// Optional navigation only. Never let a missing guide prevent the original app from loading.
+let researchGuide = null;
+let researchFirstProject = false;
+async function attachResearchGuide() {
+  const panel = document.getElementById('selfResearch');
+  const nav = document.getElementById('researchNav');
+  if (!panel || !nav) return;
+  try {
+    const { mountResearchGuide } = await import('./lib/self-research.js?v=3');
+    if (!panel.isConnected || panel !== document.getElementById('selfResearch')) return;
+    researchGuide = mountResearchGuide(panel.querySelector('#researchSteps'), () => ({
+      project: selectedProject?.id || '', read: canProject('can_read'),
+      write: canProject('can_write'), exportable: canProject('can_export')
+    }), VISIT_IMPORT_FIELDS, () => projectOverview);
+    nav.addEventListener('click', () => { panel.open = true; });
+    panel.open = location.hash === '#selfResearch' || researchFirstProject;
+    panel.hidden = nav.hidden = false;
+  } catch {
+    panel.hidden = nav.hidden = true;
+    researchGuide = null;
+  }
+}
 function bindAuthGatedEvents() {
+  void attachResearchGuide();
   el.btnCreateProject?.addEventListener("click", createProject);
   el.btnCreatePatient?.addEventListener("click", createPatientBaseline);
   el.patientSearch?.addEventListener("input", ()=>{boardView.search=el.patientSearch.value;boardView.limit=100;renderBoard();});
@@ -407,6 +430,7 @@ function requireProjectCapability(capability){
   toast(!selectedProject?'请先选择项目':!projectAccess?'项目权限尚未加载，请重试':reason&&['can_write','can_manage_tokens'].includes(capability)?registryErrorMessage(reason):'当前项目角色没有此操作权限，请联系项目负责人');return false;
 }
 function applyProjectAccess(){
+  researchGuide?.refresh();
   const groups={can_write:['btnCreatePatient','btnAddVariant','btnAddLab','btnAddMed','btnAddEvent','btnAddBiopsy','btnAddImaging','importFile','btnConfirmImport','btnOpenVisitEntry'],can_manage_project:['btnSaveSettings','btnNewField','btnLoadFieldPreset','btnLoadAdpkdPreset'],can_export:['btnExportBaseline','btnExportVisits','btnExportLabs','btnExportMeds','btnExportVariants','btnExportEvents','btnExportBiopsies','btnExportImaging','btnExportFields','btnPaperPack','btnCreateSnapshot','btnRefreshSnapshots']};
   // data-blocked：按钮因本身状态不可用（如导入预览仍有错误），权限刷新时不重新启用。
   for(const [capability,keys]of Object.entries(groups))for(const key of keys){const node=el[key];if(node){node.dataset.projectCapability=capability;node.disabled=busyButtons.has(node)||!canProject(capability)||node.dataset.blocked==='1';}}
@@ -454,6 +478,7 @@ function renderBaselineScrHint(){
   try{const umol=creatinineUmol(raw,unit,'基线血肌酐');hint.textContent=unit==='mgdl'?`按 1 mg/dL = ${SCR_MGDL_TO_UMOL} μmol/L 换算，将保存为 ${umol} μmol/L。`:`将保存为 ${umol} μmol/L。`;}catch(e){hint.textContent=e.message;}
 }
 function clearProjectWorkspace(){
+  researchGuide?.reset();
   fieldsUi.clear();if(el.btnExportFields)el.btnExportFields.hidden=true;
   resetBaseline();_importParsed=null;projectCustomLabs=[];patients=[];patientsLoaded=false;projectOverview=null;
   Object.assign(boardView,{state:'all',consent:'all',search:'',limit:100});clearBoardSelection();
@@ -479,6 +504,7 @@ function clearProjectWorkspace(){
   document.querySelectorAll('[data-registry-modal]').forEach(n=>n.remove());
 }
 function clearSessionWorkspace(){
+  researchGuide = null; researchFirstProject = false;
   sessionEpoch++;projectEpoch++;renderedForUser=null;projects=[];selectedProject=null;patients=[];patientsLoaded=false;clearBoardSelection();projectOverview=null;_importParsed=null;_importBatches=[];_undoTarget=null;_lastImportReport=null;projectCustomLabs=[];labCatalog=[];unitMap={};projectAccess=null;busyButtons.clear();frozenRequests.clear();isPlatformAdmin=false;
   projectMembersController?.clear();projectMembersController=null;
   boardLoad=null;rowRefreshSeq.clear();
@@ -1175,6 +1201,11 @@ async function loadProjects(){
   if(!sameIdentity(identity))return;
   if (error){ toast("读取项目失败：" + registryErrorMessage(error)); return; }
   projects = data || [];
+  if (!projects.length && !researchFirstProject) {
+    const panel = document.getElementById('selfResearch');
+    if (panel) panel.open = true;
+  }
+  researchFirstProject = !projects.length;
   if(selectedProject){const current=projects.find(p=>p.id===selectedProject.id);if(!current){projectEpoch++;projectAccess=null;selectedProject=null;projectMembersController?.clear();clearProjectWorkspace();applyProjectAccess();}else selectedProject=current;}
   renderProjects();
 }
@@ -1498,9 +1529,13 @@ async function loadOverview(op=captureContext()){
         load.again=false;
         const {data,error}=await sb.from('v_project_overview').select('*').eq('project_id',op.project.id).maybeSingle();
         if(!currentContext(op))return;if(error)throw error;
-        projectOverview=data||null;renderOverview();
+        projectOverview=data||null;renderOverview();researchGuide?.updateMetrics();
       }while(load.again);
-    }catch(e){if(currentContext(op)&&el.projectOverview)el.projectOverview.textContent='项目概览读取失败：'+registryErrorMessage(e);}
+    }catch(e){if(currentContext(op)&&el.projectOverview){
+        projectOverview = null;
+        researchGuide?.updateMetrics();
+        el.projectOverview.textContent='项目概览读取失败：'+registryErrorMessage(e);
+      }}
     finally{if(overviewLoad===load)overviewLoad=null;}
   })();
   return load.promise;

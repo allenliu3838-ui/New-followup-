@@ -1,5 +1,6 @@
 // Recovery acceptance: real PGlite/pgcrypto, synthetic Auth/Storage schemas only.
 // This is a new bounded regression suite, not the lost original test sources.
+import {verifySelfResearch} from './self-research-flow.mjs';
 import {PGlite} from '@electric-sql/pglite';
 import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 import fs from 'node:fs';
@@ -74,5 +75,6 @@ try {
  const inv=(await db.exec(fs.readFileSync('scripts/db/production_inventory.sql','utf8'))).find(r=>r.rows?.[0]?.registry_inventory);
  assert.ok(inv);assert.equal(JSON.parse(inv.rows[0].registry_inventory).transaction_read_only,'on');
  pass('production inventory runs in a read-only transaction');
+ await verifySelfResearch({db,asUser,value,pass});
  console.log(`RECOVERY_DATABASE_OK ${groups} groups; synthetic local database only.`);
 } finally {await db.close();}

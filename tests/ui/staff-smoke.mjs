@@ -7,6 +7,7 @@
 //  - 对 config.js 中 Supabase 域名的全部请求用 page.route 返回固定的合成数据；
 //    任何发往其他外部主机的请求都会被拦截并记为失败。
 import http from 'node:http';
+import { verifyGuide } from './self-research-checks.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -366,6 +367,7 @@ async function openPage(context, origin, entry = '/staff.html', expect = 'board'
   page.on('dialog', dialog => { dialogs.push(dialog.message()); dialog.accept(); });
   await page.goto(`${origin}${entry}`);
   if (expect === 'board') await page.locator('#patientsList tbody tr[data-patient-code]').first().waitFor({ timeout: 15000 });
+  else if (expect === 'new') await page.locator('#selfResearch[open]:visible [data-plan]').waitFor({ timeout: 10000 });
   else await page.locator('#loginCard').waitFor({ state: 'visible', timeout: 15000 });
   return { page, pageErrors, dialogs };
 }
@@ -529,6 +531,7 @@ async function main() {
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ executablePath: chromiumExecutable(), headless: true, env: { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' } });
   try {
+    await verifyGuide({browser,origin,openWorkspace,access:ACCESS,shot,defaultData:DEFAULT_DATA});
     // 0. 未登录：只显示登录卡片，工作台内容不进入页面，也不访问外部主机。
     {
       const mock = createMock();
