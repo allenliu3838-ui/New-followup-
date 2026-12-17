@@ -695,6 +695,52 @@ export function createFollowupDialogs(deps) {
   }
 
   // ── 研究状态 ──────────────────────────────────────────────
+  // ── 按“打开时的值”保存（数据库迁移 0051）────────────────────
+  // 研究状态、批量同意与提醒起算日都带上打开时读到的值；期间已被他人修改时数据库拒绝（stale_registry_record），
+  // 本页保留填写内容，列出现在的值、修改人与时间，由使用者决定下一步。缺少这些值的旧页面会被要求刷新。
+  const STATUS_FIELDS = ['consent_status', 'consent_date', 'consent_version', 'followup_status', 'followup_status_date'];
+  const STATUS_FIELD_LABELS = { consent_status: '同意状态', consent_date: '同意相关日期', consent_version: '知情同意书版本', followup_status: '随访状态', followup_status_date: '随访状态变更日期', followup_start_date: '提醒起算日' };
+  const openedStatus = row => Object.fromEntries(STATUS_FIELDS.map(k => [k, row?.[k] ?? null]));
+  const optionLabel = item => (typeof item === 'string' ? item : item?.label);
+  const statusText = (key, value) => {
+    if (value == null || value === '') return '空';
+    if (key === 'consent_status') return optionLabel(CONSENT_STATUSES[value]) || String(value);
+    if (key === 'followup_status') return optionLabel(FOLLOWUP_STATUS_OPTIONS[value]) || String(value);
+    return String(value);
+  };
+  const isStale = error => /stale_registry_record/.test(String(error?.message || ''));
+  /** stale_registry_record 的 DETAIL：数据库写入的 JSON（现在的值、修改人、时间）；读不出时返回 null。 */
+  const conflictDetail = error => {
+    try { const d = JSON.parse(String(error?.details || '')); return d && typeof d === 'object' ? d : null; } catch { return null; }
+  };
+  /** 修改人的显示（与审计面板相同：负责人看到成员名称，其他人看到成员编号）；不可用时用文字说明。 */
+  async function actorLabels(op, ids) {
+    try { if (typeof deps.describeActors === 'function') return await deps.describeActors(op, ids); } catch { /* 用下方文字 */ }
+    return id => (id && id === op.userId ? '本人' : '其他成员');
+  }
+  /** 打开批量对话框时读取所选患者现在的值，作为保存时核对的“打开时的值”。 */
+  async function readOpened(op, list) {
+    const found = new Map();
+    for (let i = 0; i < list.length; i += 100) {
+      const { data, error } = await sb.from('patients_baseline')
+        .select(`patient_code,followup_start_date,${STATUS_FIELDS.join(',')}`)
+        .eq('project_id', op.project.id).in('patient_code', list.slice(i, i + 100));
+      if (error) throw error;
+      for (const row of data || []) found.set(row.patient_code, row);
+    }
+    const missing = list.filter(c => !found.has(c));
+    if (missing.length) throw new Error(`有 ${missing.length} 个研究编号未在本项目找到（${codeSummary(missing)}），请刷新看板后重新勾选。`);
+    return found;
+  }
+  /** 批量入口的冲突说明：列出被他人修改的研究编号与现在的值。 */
+  function bulkConflictText(error, key) {
+    const list = Array.isArray(conflictDetail(error)?.conflicts) ? conflictDetail(error).conflicts : [];
+    if (!list.length) return '未保存：你打开后，部分患者已被其他成员或页面修改；本次没有修改任何患者。';
+    const shown = list.slice(0, 10).map(c => `${c.patient_code}（现在：${key === 'followup_start_date'
+      ? statusText(key, c.current?.followup_start_date) : statusText('consent_status', c.current?.consent_status)}，${formatLocalDateTime(c.updated_at)} 修改）`);
+    return `未保存：你打开后，有 ${list.length} 位患者已被其他成员或页面修改：${shown.join('、')}${list.length > 10 ? ' 等' : ''}。本次没有修改任何患者。你的填写仍保留；请点“重新读取所选患者”核对现在的状态后再保存。`;
+  }
+
   async function openStudyStatus(code) {
     // 账户只读（如试用到期）时，负责人和录入协作人仍可登记拒绝/撤回同意或停止随访，这是合规操作。
     const exitOnly = !deps.can('can_write') && deps.can('can_record_study_exit');
@@ -741,17 +787,21 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
 <p id="ssLinkNote" class="fu-warn-line small" hidden>该患者的有效随访链接将被自动撤销；已提交的数据不受影响。</p>
 <label for="ssReason">修改原因 <span class="muted" id="ssReasonNote">（改为或改自拒绝、撤回、失访、退出研究、死亡、肾衰竭、转院时必填）</span></label>
 <textarea id="ssReason" maxlength="500" placeholder="说明依据，例如：患者书面撤回同意。不要填写姓名、电话等身份信息。"></textarea>
+<div id="ssConflict" class="fu-conflict small" role="alert" hidden></div>
 <div id="ssFeedback" class="fu-feedback"></div>
 <div class="btnbar"><button type="button" class="btn primary" id="ssSave">保存研究状态</button><button type="button" class="btn" data-modal-close>取消</button></div>`;
     const q = modal.q;
     const feedback = q('#ssFeedback');
-    const original = {
-      consent_status: record.consent_status || 'unconfirmed',
-      consent_date: record.consent_date || null,
-      consent_version: record.consent_version || null,
-      followup_status: record.followup_status || 'active',
-      followup_status_date: record.followup_status_date || null,
-    };
+    const shown = row => ({
+      consent_status: row.consent_status || 'unconfirmed',
+      consent_date: row.consent_date || null,
+      consent_version: row.consent_version || null,
+      followup_status: row.followup_status || 'active',
+      followup_status_date: row.followup_status_date || null,
+    });
+    // original：界面上比较“是否修改”的基准；expected：保存时交给数据库核对的打开时的值（原样，不补默认值）。
+    let original = shown(record);
+    let expected = openedStatus(record);
     guardResearchDate(q('#ssConsentDate'), '日期');
     guardResearchDate(q('#ssFollowupDate'), '状态变更日期');
     const inputs = { consent_status: q('#ssConsent'), consent_date: q('#ssConsentDate'), consent_version: q('#ssConsentVersion'), followup_status: q('#ssFollowup'), followup_status_date: q('#ssFollowupDate') };
@@ -801,6 +851,68 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
     syncDates();
     updateLinkNote();
 
+    const draftValues = () => Object.fromEntries(STATUS_FIELDS.map(k => [k, inputs[k].disabled ? original[k] : (inputs[k].value.trim() || null)]));
+    // 本次实际改动的项目（与打开时的值比较）；未改动的项目在重新核对时跟随现在的值，不会把他人的修改改回去。
+    const editedFields = () => { const draft = draftValues(); return STATUS_FIELDS.filter(k => draft[k] !== (original[k] ?? null)); };
+    // 他人已修改：保留填写，列出打开时、现在与本次填写，以及最近的修改记录；下一步由使用者选择。
+    async function showConflict(error) {
+      const box = q('#ssConflict');
+      const current = conflictDetail(error);
+      setFeedback(feedback, []);
+      if (!current) {
+        box.hidden = false;
+        box.textContent = '未保存：你打开后，该患者的研究状态已被其他成员或页面修改。你的填写仍保留；请关闭后重新打开“研究状态”核对。';
+        return;
+      }
+      let history = [];
+      try {
+        const { data } = await sb.rpc('get_field_audit', { p_table_name: 'patients_baseline', p_record_id: record.id });
+        history = (data || []).filter(r => STATUS_FIELDS.includes(r.field_name)).slice(0, 6);
+      } catch { /* 修改记录读取失败时仍显示现在的值 */ }
+      const actor = await actorLabels(op, [current.updated_by, ...history.map(r => r.changed_by)]);
+      if (!deps.isCurrent(op) || !modal.isOpen()) return;
+      const draft = draftValues(), edited = editedFields();
+      const rows = STATUS_FIELDS.map(k => {
+        const changed = (expected[k] ?? null) !== (current[k] ?? null);
+        return `<tr${changed ? ' class="fu-conflict-changed"' : ''}><th scope="row">${escapeHtml(STATUS_FIELD_LABELS[k])}</th><td>${escapeHtml(statusText(k, expected[k]))}</td><td>${escapeHtml(statusText(k, current[k]))}${changed ? ' <strong>（已变）</strong>' : ''}</td><td>${edited.includes(k) ? escapeHtml(statusText(k, draft[k])) : '<span class="muted">未改</span>'}</td></tr>`;
+      }).join('');
+      box.innerHTML = `<p><strong>未保存：你打开后，该患者的研究状态已被修改。</strong>你的填写仍保留在上方，没有丢失。</p>
+<p>最后修改：${actor(current.updated_by)} <span class="muted">${escapeHtml(formatLocalDateTime(current.updated_at))}</span></p>
+<div class="fu-table-wrap"><table class="table"><thead><tr><th>项目</th><th>你打开时</th><th>现在</th><th>你的填写</th></tr></thead><tbody>${rows}</tbody></table></div>
+${history.length ? `<p>最近的修改记录：</p><ul>${history.map(r => `<li>${escapeHtml(formatLocalDateTime(r.changed_at))} · ${actor(r.changed_by)} · ${escapeHtml(STATUS_FIELD_LABELS[r.field_name] || r.field_name)}：${escapeHtml(statusText(r.field_name, r.old_value))} → ${escapeHtml(statusText(r.field_name, r.new_value))}${r.change_reason ? `（原因：${escapeHtml(r.change_reason)}）` : ''}</li>`).join('')}</ul>` : ''}
+<p>请选择下一步：</p>
+<div class="btnbar"><button type="button" class="btn" id="ssUseCurrent">以现在的状态为准，放弃我的填写</button><button type="button" class="btn primary" id="ssRebase">保留我的填写，按现在的状态重新核对</button></div>`;
+      box.hidden = false;
+      q('#ssUseCurrent').addEventListener('click', () => {
+        if (!deps.isCurrent(op)) return;
+        modal.close();
+        deps.onSaved('status', { patientCode: code, result: null });
+        void openStudyStatus(code);
+      });
+      q('#ssRebase').addEventListener('click', () => {
+        // 以现在的值为新的基准：本次改动过的项目保留填写，未改动的项目换成现在的值；再次保存时数据库按现在的值核对。
+        // 从拒绝或撤回改回仍须原因与单独确认。
+        const edited = editedFields(), next = shown(current);
+        for (const k of STATUS_FIELDS) if (!edited.includes(k)) inputs[k].value = next[k] ?? '';
+        if (STATUS_FIELDS.some(k => !edited.includes(k) && (inputs[k].value || null) !== (next[k] ?? null))) {
+          // 只读期间的选项不含现在的值等情况：重新打开，按现在的状态重新填写。
+          modal.close();
+          deps.toast('该患者的研究状态已被修改，请按现在的状态重新填写。');
+          void openStudyStatus(code);
+          return;
+        }
+        expected = openedStatus(current);
+        original = next;
+        box.hidden = true;
+        box.replaceChildren();
+        q('#ssConsentDateLabel').textContent = consentDateLabel(inputs.consent_status.value);
+        updateLinkNote();
+        setFeedback(feedback, '已按现在的状态重新核对。请确认上方填写仍然正确（必要时补充修改原因），再点“保存研究状态”。', 'info');
+        q('#ssSave').focus();
+      });
+      q('#ssRebase').focus();
+    }
+
     q('#ssSave').addEventListener('click', async () => {
       setFeedback(feedback, []);
       const changes = {};
@@ -830,12 +942,15 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
       if (deps.containsPII(reason) || deps.containsPII(changes.consent_version || '')) errors.push('内容中检测到疑似个人身份信息，请删除后再保存。');
       if (errors.length) { setFeedback(feedback, errors.length === 1 ? errors[0] : ['请先修正以下内容：', ...errors]); return; }
       if (revokesLinks(changes) && !await confirmInPage('保存后，该患者的有效随访链接将被自动撤销，已提交的数据不受影响。确认保存？')) return;
+      // 拒绝或撤回同意之后改为其他状态，是一次新的决定：单独确认已核对新的书面依据。
+      if (REASON_REQUIRED_CONSENT.includes(original.consent_status) && 'consent_status' in changes && !REASON_REQUIRED_CONSENT.includes(changes.consent_status)
+        && !await confirmInPage(`该患者现在的知情同意状态是“${statusText('consent_status', original.consent_status)}”。改为“${statusText('consent_status', changes.consent_status)}”须有新的书面依据（例如重新签署的知情同意书），并在修改原因中写明。确认已核对？`, { title: '确认重新登记同意', confirmLabel: '已核对，保存' })) return;
       const button = q('#ssSave');
       try {
         deps.assertCurrent(op);
         modal.overlay.dataset.busy = '1';
         deps.setBusy(button, true);
-        const { data, error } = await sb.rpc('set_patient_study_status', { p_project_id: op.project.id, p_patient_code: code, p_changes: changes, p_reason: reason || null });
+        const { data, error } = await sb.rpc('set_patient_study_status', { p_project_id: op.project.id, p_patient_code: code, p_changes: { expected, changes }, p_reason: reason || null });
         if (!deps.isCurrent(op) || !modal.isOpen()) return;
         if (error) throw error;
         delete modal.overlay.dataset.busy;
@@ -843,7 +958,9 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
         deps.onSaved('status', { patientCode: code, result: data });
         modal.close();
       } catch (error) {
-        if (deps.isCurrent(op) && modal.isOpen()) setFeedback(feedback, `未保存：${deps.errorMessage(error)}`);
+        if (!deps.isCurrent(op) || !modal.isOpen()) return;
+        if (isStale(error)) await showConflict(error);
+        else setFeedback(feedback, `未保存：${deps.errorMessage(error)}`);
       } finally {
         if (modal.isOpen()) { delete modal.overlay.dataset.busy; }
         deps.setBusy(button, false);
@@ -879,6 +996,19 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
     return '';
   }
 
+  /** 批量冲突：说明哪些患者已被修改，提供“重新读取所选患者”；填写内容保留，须再次点保存。 */
+  function showBulkConflict(feedback, text, reload) {
+    setFeedback(feedback, text);
+    const again = document.createElement('button');
+    again.type = 'button'; again.className = 'btn small'; again.textContent = '重新读取所选患者';
+    again.addEventListener('click', async () => {
+      again.disabled = true;
+      if (await reload()) setFeedback(feedback, '已重新读取所选患者现在的状态。请核对上方说明后再点“保存”。', 'info');
+    });
+    feedback.append(again);
+    again.focus();
+  }
+
   /** 批量设置（或清除）提醒起算日：历史补录的患者从这一天开始计算下次随访。 */
   function openBulkStartDate(codes) {
     const list = [...new Set(codes)];
@@ -905,6 +1035,26 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
     q('#bsCodes').textContent = `已选择 ${list.length} 位患者：${codeSummary(list)}`;
     guardResearchDate(q('#bsDate'), '提醒起算日');
     const feedback = q('#bsFeedback');
+    // 打开时的提醒起算日：保存时交给数据库核对，期间被他人修改的患者整批不写并列出编号。
+    let opened = null;
+    const loadOpened = async () => {
+      opened = null;
+      q('#bsSave').disabled = true;
+      q('#bsCodes').textContent = `已选择 ${list.length} 位患者：${codeSummary(list)}。正在读取现在的提醒起算日…`;
+      try {
+        const rows = await readOpened(op, list);
+        if (!deps.isCurrent(op) || !modal.isOpen()) return false;
+        opened = rows;
+        const set = list.filter(c => rows.get(c).followup_start_date);
+        q('#bsCodes').textContent = `已选择 ${list.length} 位患者：${codeSummary(list)}。${set.length ? `其中 ${set.length} 位已设置提醒起算日（${codeSummary(set.map(c => `${c} ${rows.get(c).followup_start_date}`))}）。` : '都还没有设置提醒起算日。'}`;
+        q('#bsSave').disabled = false;
+        return true;
+      } catch (error) {
+        if (deps.isCurrent(op) && modal.isOpen()) setFeedback(feedback, `读取失败：${deps.errorMessage(error)}`);
+        return false;
+      }
+    };
+    void loadOpened();
     const mode = () => q('input[name="bsMode"]:checked')?.value || 'set';
     modal.overlay.querySelectorAll('input[name="bsMode"]').forEach(r => r.addEventListener('change', () => { q('#bsDate').disabled = mode() === 'clear'; }));
     q('#bsSave').addEventListener('click', async () => {
@@ -924,12 +1074,14 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
       const reasonError = checkBulkReason(reason, '原因');
       if (reasonError) errors.push(reasonError);
       if (errors.length) { setFeedback(feedback, errors.length === 1 ? errors[0] : ['请先修正以下内容：', ...errors]); return; }
+      if (!opened) { setFeedback(feedback, '仍在读取所选患者现在的提醒起算日，请稍候再保存。'); return; }
       const button = q('#bsSave');
       try {
         deps.assertCurrent(op);
         modal.overlay.dataset.busy = '1';
         deps.setBusy(button, true);
-        const { data, error } = await sb.rpc('set_followup_start_date', { p_project_id: op.project.id, p_patient_codes: list, p_start_date: clear ? null : date, p_reason: reason });
+        const expected = Object.fromEntries(list.map(c => [c, opened.get(c).followup_start_date ?? null]));
+        const { data, error } = await sb.rpc('set_followup_start_date_checked', { p_project_id: op.project.id, p_expected: expected, p_start_date: clear ? null : date, p_reason: reason });
         if (!deps.isCurrent(op) || !modal.isOpen()) return;
         if (error) throw error;
         delete modal.overlay.dataset.busy;
@@ -939,7 +1091,9 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
         deps.onSaved('bulk', {});
         modal.close();
       } catch (error) {
-        if (deps.isCurrent(op) && modal.isOpen()) setFeedback(feedback, `未保存：${bulkError(error)}`);
+        if (!deps.isCurrent(op) || !modal.isOpen()) return;
+        if (isStale(error)) showBulkConflict(feedback, bulkConflictText(error, 'followup_start_date'), loadOpened);
+        else setFeedback(feedback, `未保存：${bulkError(error)}`);
       } finally {
         if (modal.isOpen()) delete modal.overlay.dataset.busy;
         deps.setBusy(button, false);
@@ -967,6 +1121,7 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
   <div><label for="bcVersion">知情同意书版本（可选）</label><input id="bcVersion" maxlength="100" placeholder="例如：V2.0（2026-03-01）"/></div>
 </div>
 <p class="muted small">版本留空：保留各患者已登记的版本。日期留空：状态不变的患者保留原日期，状态改变的患者清空原日期（原日期保留在修改记录中）。各患者签署日期不同时，请按日期分批登记。</p>
+<p id="bcReversal" class="fu-warn-line small" role="alert" hidden></p>
 <p id="bcLinkNote" class="fu-warn-line small" hidden>登记为拒绝或撤回后，这些患者不再提醒随访，仍有效的随访链接将被系统自动撤销；已提交的数据不受影响。</p>
 <label for="bcReason">依据（必填，2–500 字，不含身份信息）</label>
 <textarea id="bcReason" maxlength="500" placeholder="例如：纸质同意书存档于研究办公室 A 柜第 3 盒"></textarea>
@@ -977,13 +1132,43 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
     q('#bcCodes').textContent = `已选择 ${list.length} 位患者：${codeSummary(list)}`;
     guardResearchDate(q('#bcDate'), '日期');
     const feedback = q('#bcFeedback');
+    // 打开时的研究状态：保存时交给数据库核对；已拒绝或撤回同意的患者不能在批量中改为其他状态。
+    let opened = null;
+    const reversals = status => (opened ? list.filter(c => {
+      const now = opened.get(c).consent_status;
+      return REASON_REQUIRED_CONSENT.includes(now) && now !== status;
+    }) : []);
     const sync = () => {
       const status = q('#bcStatus').value;
       q('#bcDateLabel').textContent = `${consentDateLabel(status)}（可选）`;
       q('#bcLinkNote').hidden = !REASON_REQUIRED_CONSENT.includes(status);
+      const back = reversals(status);
+      q('#bcReversal').hidden = !back.length;
+      q('#bcReversal').textContent = back.length
+        ? `${codeSummary(back)} 已拒绝或撤回知情同意，不能在批量中改为“${statusText('consent_status', status)}”。请取消勾选这些患者，或在各自的“研究状态”中逐一核对新的依据后修改。` : '';
+    };
+    const loadOpened = async () => {
+      opened = null;
+      q('#bcSave').disabled = true;
+      q('#bcCodes').textContent = `已选择 ${list.length} 位患者：${codeSummary(list)}。正在读取现在的知情同意状态…`;
+      try {
+        const rows = await readOpened(op, list);
+        if (!deps.isCurrent(op) || !modal.isOpen()) return false;
+        opened = rows;
+        const counts = new Map();
+        for (const c of list) { const label = statusText('consent_status', rows.get(c).consent_status || 'unconfirmed'); counts.set(label, (counts.get(label) || 0) + 1); }
+        q('#bcCodes').textContent = `已选择 ${list.length} 位患者：${codeSummary(list)}。现在的同意状态：${[...counts].map(([label, n]) => `${label} ${n} 位`).join('，')}。`;
+        q('#bcSave').disabled = false;
+        sync();
+        return true;
+      } catch (error) {
+        if (deps.isCurrent(op) && modal.isOpen()) setFeedback(feedback, `读取失败：${deps.errorMessage(error)}`);
+        return false;
+      }
     };
     q('#bcStatus').addEventListener('change', sync);
     sync();
+    void loadOpened();
     q('#bcSave').addEventListener('click', async () => {
       setFeedback(feedback, []);
       const status = q('#bcStatus').value;
@@ -998,6 +1183,8 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
       if (version && deps.containsPII(version)) errors.push('知情同意书版本中检测到疑似个人身份信息，请删除后再保存。');
       const reasonError = checkBulkReason(reason, '依据');
       if (reasonError) errors.push(reasonError);
+      if (!opened) errors.push('仍在读取所选患者现在的知情同意状态，请稍候再保存。');
+      else if (reversals(status).length) errors.push(q('#bcReversal').textContent);
       if (errors.length) { setFeedback(feedback, errors.length === 1 ? errors[0] : ['请先修正以下内容：', ...errors]); return; }
       const label = CONSENT_STATUSES[status].label;
       const linkWarning = REASON_REQUIRED_CONSENT.includes(status) ? '这些患者仍有效的随访链接将被自动撤销。' : '';
@@ -1007,7 +1194,8 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
         deps.assertCurrent(op);
         modal.overlay.dataset.busy = '1';
         deps.setBusy(button, true);
-        const { data, error } = await sb.rpc('set_consent_bulk', { p_project_id: op.project.id, p_patient_codes: list, p_status: status, p_version: version || null, p_date: date || null, p_reason: reason });
+        const expected = Object.fromEntries(list.map(c => [c, openedStatus(opened.get(c))]));
+        const { data, error } = await sb.rpc('set_consent_bulk_checked', { p_project_id: op.project.id, p_expected: expected, p_status: status, p_version: version || null, p_date: date || null, p_reason: reason });
         if (!deps.isCurrent(op) || !modal.isOpen()) return;
         if (error) throw error;
         delete modal.overlay.dataset.busy;
@@ -1017,7 +1205,9 @@ ${exitOnly ? '<p id="ssExitOnly" class="fu-warn-line small">账户当前为只�
         deps.onSaved('bulk', {});
         modal.close();
       } catch (error) {
-        if (deps.isCurrent(op) && modal.isOpen()) setFeedback(feedback, `未保存：${bulkError(error)}`);
+        if (!deps.isCurrent(op) || !modal.isOpen()) return;
+        if (isStale(error)) showBulkConflict(feedback, bulkConflictText(error, 'consent_status'), loadOpened);
+        else setFeedback(feedback, `未保存：${bulkError(error)}`);
       } finally {
         if (modal.isOpen()) delete modal.overlay.dataset.busy;
         deps.setBusy(button, false);

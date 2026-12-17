@@ -75,6 +75,8 @@ const BASELINES = {
   P003: { ...STUDY_STATUS, id: BOARD[0].patient_id, patient_code: 'P003', consent_status: 'consented', consent_date: dayOffset(-390), consent_version: 'V1.0' },
   P009: { ...STUDY_STATUS, id: '20000000-0000-4000-8000-000000000009', patient_code: 'P009', consent_status: 'withdrawn', consent_date: dayOffset(-30), consent_version: 'V1.0' },
 };
+// 研究状态保存时附带的“打开时的值”（与读取到的基线记录一致）。
+const OPENED = code => Object.fromEntries(['consent_status', 'consent_date', 'consent_version', 'followup_status', 'followup_status_date'].map(k => [k, BASELINES[code][k] ?? null]));
 const DEFAULT_DATA = {
   projects: [PROJECT, EMPTY_PROJECT], overviews: OVERVIEWS, board: { [PROJECT.id]: BOARD }, tokens: TOKENS, visits: [LAST_VISIT], baselines: BASELINES,
   // 看板认为可以发放、但服务器拒绝（例如刚被其他成员登记退出）的患者。
@@ -148,6 +150,8 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
   const external = [];
   const unknown = [];
   const importReplies = [];
+  const rpcErrors = {};         // RPC 名 → 下一次调用返回的 PostgREST 错误
+  const fieldAudit = [];        // get_field_audit 返回的修改记录
   const exportReplies = [];     // 冻结请求的预置结果：{ lost: true } 服务器已创建但响应丢失；{ postgrestError } 服务器拒绝
   const holds = new Map();      // 'table:研究编号' → 等待释放的 Promise，用于模拟迟到的响应
   const served = [];            // 看板视图返回过的 patient_id（检查分页不漏不重）
@@ -230,7 +234,11 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
         if (t) Object.assign(t, { active: false, revoked_at: new Date().toISOString(), revoke_reason: body.p_reason });
         return null;
       }
-      case 'set_patient_study_status': return { patient_code: body.p_patient_code, consent_status: body.p_changes?.consent_status ?? 'unconfirmed', consent_date: body.p_changes?.consent_date || null, consent_version: null, followup_status: body.p_changes?.followup_status ?? 'active', followup_status_date: body.p_changes?.followup_status_date || null, changed: true };
+      case 'set_patient_study_status': {
+        const c = body.p_changes?.changes || {};
+        return { patient_code: body.p_patient_code, consent_status: c.consent_status ?? 'unconfirmed', consent_date: c.consent_date || null, consent_version: null, followup_status: c.followup_status ?? 'active', followup_status_date: c.followup_status_date || null, changed: true };
+      }
+      case 'get_field_audit': return fieldAudit.filter(r => r.record_id === body.p_record_id).map(({ record_id, ...r }) => r);
       case 'set_project_settings': return { followup_interval_days: body.p_settings?.followup_interval_days ?? 90, public_title: PROJECT.public_title, institution_name: PROJECT.institution_name, ethics_approval_no: PROJECT.ethics_approval_no, contact_display: PROJECT.contact_display, changed: true };
       case 'correct_registry_record': return { record: { id: body.p_record_id, ...body.p_changes }, changed: Object.keys(body.p_changes || {}) };
       default: unknown.push(`RPC ${name}`); return null;
@@ -273,6 +281,7 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
         if (reply.postgrestError) return json(400, reply.postgrestError);
         if (reply.lost) { createExport(body); return settle(route.abort('failed')); }
       }
+      if (rpcErrors[rpcName]) { const e = rpcErrors[rpcName]; delete rpcErrors[rpcName]; return json(400, e); }
       if (rpcName === 'create_patient_token_v2' && data.tokenErrors?.[body?.p_patient_code]) return json(400, { code: 'P0001', message: data.tokenErrors[body.p_patient_code], details: null, hint: null });
       const value = rpc(rpcName, body || {});
       return value === null && rpcName === 'revoke_patient_token_by_id' ? settle(route.fulfill({ status: 204, headers })) : json(200, value);
@@ -325,7 +334,7 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
     return () => { holds.delete(`${table}:${patientCode}`); release(); };
   }
 
-  return { requests, external, unknown, importReplies, exportReplies, served, tokens, inquiries, biopsies, imaging, hold, handle, rpcCalls: name => requests.filter(r => r.path === `/rest/v1/rpc/${name}`) };
+  return { requests, external, unknown, importReplies, rpcErrors, fieldAudit, exportReplies, served, tokens, inquiries, biopsies, imaging, hold, handle, rpcCalls: name => requests.filter(r => r.path === `/rest/v1/rpc/${name}`) };
 }
 
 function sessionFor() {
@@ -796,7 +805,7 @@ async function main() {
     await shot(page, '05-study-status');
     await page.click('#ssSave');
     await eventually(() => mock.rpcCalls('set_patient_study_status').length === 1, '没有调用 set_patient_study_status');
-    assert.deepEqual(mock.rpcCalls('set_patient_study_status')[0].body, { p_project_id: PROJECT.id, p_patient_code: 'P006', p_changes: { followup_status: 'lost' }, p_reason: '多次电话联系未果' });
+    assert.deepEqual(mock.rpcCalls('set_patient_study_status')[0].body, { p_project_id: PROJECT.id, p_patient_code: 'P006', p_changes: { expected: OPENED('P006'), changes: { followup_status: 'lost' } }, p_reason: '多次电话联系未果' });
     await page.locator('[data-registry-modal="studyStatus"]').waitFor({ state: 'detached' });
     // 撤回同意：提示链接将被自动撤销，并建议同时改为“退出研究”；清空的版本按接口约定传空字符串。
     await page.click('tr[data-patient-code="P003"] [data-act="status"]');
@@ -819,7 +828,7 @@ async function main() {
     await page.click('#ssSave');
     await eventually(() => mock.rpcCalls('set_patient_study_status').length === 2, '撤回同意没有提交');
     assert.ok((await page.evaluate(() => window.__confirms)).some(m => m.includes('有效随访链接将被自动撤销')), '提交前应再次确认链接将被撤销');
-    assert.deepEqual(mock.rpcCalls('set_patient_study_status')[1].body, { p_project_id: PROJECT.id, p_patient_code: 'P003', p_changes: { consent_status: 'withdrawn', consent_date: today, consent_version: '', followup_status: 'withdrawn' }, p_reason: '患者书面撤回同意' });
+    assert.deepEqual(mock.rpcCalls('set_patient_study_status')[1].body, { p_project_id: PROJECT.id, p_patient_code: 'P003', p_changes: { expected: OPENED('P003'), changes: { consent_status: 'withdrawn', consent_date: today, consent_version: '', followup_status: 'withdrawn' } }, p_reason: '患者书面撤回同意' });
     await page.locator('[data-registry-modal="studyStatus"]').waitFor({ state: 'detached' });
     // 从“撤回”改回“已同意”（离开退出状态）同样必须填写原因。
     await page.click('tr[data-patient-code="P009"] [data-act="status"]');
@@ -833,7 +842,38 @@ async function main() {
     await page.fill('#ssReason', '患者重新签署知情同意书');
     await page.click('#ssSave');
     await eventually(() => mock.rpcCalls('set_patient_study_status').length === 3, '重新同意没有提交');
-    assert.deepEqual(mock.rpcCalls('set_patient_study_status')[2].body, { p_project_id: PROJECT.id, p_patient_code: 'P009', p_changes: { consent_status: 'consented', consent_date: today }, p_reason: '患者重新签署知情同意书' });
+    assert.deepEqual(mock.rpcCalls('set_patient_study_status')[2].body, { p_project_id: PROJECT.id, p_patient_code: 'P009', p_changes: { expected: OPENED('P009'), changes: { consent_status: 'consented', consent_date: today } }, p_reason: '患者重新签署知情同意书' });
+    assert.ok((await page.evaluate(() => window.__confirms)).some(m => m.includes('现在的知情同意状态是“撤回”') && m.includes('须有新的书面依据')), '撤回后重新同意须单独确认');
+    await page.locator('[data-registry-modal="studyStatus"]').waitFor({ state: 'detached' });
+    // 打开后被他人修改（12-17 复现场景）：保留填写，列出打开时、现在、你的填写和修改原因；
+    // 按现在的状态重新核对时，未改动的项目跟随现在的值（不会把他人登记的撤回改回去），再次保存按现在的值核对。
+    const OTHER = '00000000-0000-4000-8000-0000000000b2';
+    const nowP006 = { ...OPENED('P006'), consent_status: 'withdrawn', consent_date: dayOffset(-1) };
+    mock.fieldAudit.push({ record_id: STUDY_STATUS.id, changed_at: tsOffset(-0.01), field_name: 'consent_status', old_value: 'unconfirmed', new_value: 'withdrawn', changed_by: OTHER, change_reason: '患者电话撤回同意' });
+    await page.click('tr[data-patient-code="P006"] [data-act="status"]');
+    await page.locator('#ssFollowup').waitFor();
+    await page.selectOption('#ssFollowup', 'lost');
+    await page.fill('#ssReason', '多次电话联系未果');
+    mock.rpcErrors.set_patient_study_status = { code: 'P0001', message: 'stale_registry_record', hint: '研究状态已被其他成员或页面修改，本次未保存。',
+      details: JSON.stringify({ ...nowP006, updated_at: tsOffset(-0.01), updated_by: OTHER }) };
+    await page.click('#ssSave');
+    await page.locator('#ssConflict').waitFor({ state: 'visible' });
+    const conflictText = await text(page.locator('#ssConflict'));
+    assert.ok(conflictText.includes('未保存：你打开后，该患者的研究状态已被修改'), '说明未保存');
+    assert.ok(conflictText.includes('患者电话撤回同意'), '显示他人的修改原因');
+    assert.ok(/同意状态未确认撤回 ?（已变）未改/.test(conflictText), '逐项列出打开时、现在与你的填写：' + conflictText);
+    assert.ok(/随访状态在访在访失访/.test(conflictText), '你的改动保留');
+    assert.ok(/最后修改：历史成员#[0-9A-F]{12}/.test(conflictText), '修改人按成员编号显示');
+    assert.equal(await page.inputValue('#ssFollowup'), 'lost', '填写保留');
+    assert.equal(await page.inputValue('#ssReason'), '多次电话联系未果');
+    await shot(page, '05b-study-status-conflict');
+    await page.click('#ssRebase');
+    assert.equal(await page.inputValue('#ssConsent'), 'withdrawn', '未改动的同意状态跟随现在的值');
+    assert.equal(await page.inputValue('#ssConsentDate'), dayOffset(-1));
+    assert.equal(await page.inputValue('#ssFollowup'), 'lost');
+    await page.click('#ssSave');
+    await eventually(() => mock.rpcCalls('set_patient_study_status').length === 5, '重新核对后没有再次提交');
+    assert.deepEqual(mock.rpcCalls('set_patient_study_status')[4].body, { p_project_id: PROJECT.id, p_patient_code: 'P006', p_changes: { expected: nowP006, changes: { followup_status: 'lost' } }, p_reason: '多次电话联系未果' }, '按现在的值核对，只提交本次改动');
     await page.locator('[data-registry-modal="studyStatus"]').waitFor({ state: 'detached' });
     // 保存后才发出该行的刷新请求：等它记入模拟服务器后再核对（对话框关闭与请求到达模拟服务器的先后不固定）。
     await eventually(() => boardReads(mock).slice(boardReadsBeforeEntry).some(r => r.params.get('patient_code') === 'eq.P009'), '修改研究状态后应刷新该患者一行');
@@ -1131,7 +1171,7 @@ async function main() {
     await expired.page.fill('#ssReason', '患者要求退出研究');
     await expired.page.click('#ssSave');
     await eventually(() => expired.mock.rpcCalls('set_patient_study_status').length === 1, '只读期间没有提交退出登记');
-    assert.deepEqual(expired.mock.rpcCalls('set_patient_study_status')[0].body, { p_project_id: PROJECT.id, p_patient_code: 'P006', p_changes: { followup_status: 'withdrawn', followup_status_date: today }, p_reason: '患者要求退出研究' });
+    assert.deepEqual(expired.mock.rpcCalls('set_patient_study_status')[0].body, { p_project_id: PROJECT.id, p_patient_code: 'P006', p_changes: { expected: OPENED('P006'), changes: { followup_status: 'withdrawn', followup_status_date: today } }, p_reason: '患者要求退出研究' });
     await expired.page.locator('[data-registry-modal="studyStatus"]').waitFor({ state: 'detached' });
     assert.deepEqual(expired.pageErrors, []);
     assert.deepEqual(expired.mock.unknown, []);

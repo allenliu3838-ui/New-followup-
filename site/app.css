@@ -208,6 +208,10 @@ button.fu-tile:hover{border-color:rgba(37,99,235,.4);background:rgba(37,99,235,.
 .fu-invalid{border-color:#dc2626!important;}
 .fu-feedback{margin-top:10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.6;}
 .fu-feedback:empty{display:none;}
+.fu-conflict{margin-top:10px;padding:10px 12px;border-radius:10px;background:#fff5e6;border:1px solid #f1d5a4;color:#774008;line-height:1.6;}
+.fu-conflict table{margin:6px 0;font-size:13px;}
+.fu-conflict .fu-conflict-changed td,.fu-conflict .fu-conflict-changed th{background:#fde7c7;}
+.fu-conflict ul{margin:4px 0 6px;padding-left:20px;}
 .fu-feedback ul{margin:4px 0 0;padding-left:20px;}
 .fu-feedback[data-tone="error"]{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;}
 .fu-feedback[data-tone="ok"]{background:#f0fdf4;border:1px solid #bbf7d0;color:#14532d;}

@@ -681,6 +681,8 @@ const followupDialogs=createFollowupDialogs({
   onSaved:onFollowupSaved,
   clearSelection:()=>{clearBoardSelection();renderBoard();},
   openHistory:code=>openVisitHistory(code),
+  // 冲突说明中的修改人：与审计面板相同（负责人看到成员名称，其他人看到成员编号）。
+  describeActors:(op,ids)=>describeActors(op,ids),
   // 随访链接固定指向站点根下的 /followup，不随工作台的打开路径（/staff、/staff/…）变化。
   linkOrigin:()=>location.origin,
 });

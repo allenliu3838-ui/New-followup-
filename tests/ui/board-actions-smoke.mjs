@@ -2,7 +2,8 @@
 // 运行：node tests/ui/board-actions-smoke.mjs   成功时打印 BOARD_ACTIONS_UI_OK。
 // 与 staff-smoke.mjs 相同的方式：本地静态服务器提供 site/，Playwright 打开 staff.html，
 // 对 Supabase 域名的请求用 page.route 返回合成数据；其他外部主机的请求一律拦截并记为失败。
-// 覆盖：勾选患者、批量设置提醒起算日、批量确认知情同意、生成新链接时撤销旧链接（需勾选并确认）、
+// 覆盖：勾选患者、批量设置提醒起算日、批量确认知情同意（按打开时的值核对，冲突时列出编号并可重新读取；
+// 已撤回同意的患者不能在批量中改回）、生成新链接时撤销旧链接（需勾选并确认）、
 // “撤销除最新一条以外的全部有效链接”、有效链接过多的提示、只读角色看不到批量操作。
 import http from 'node:http';
 import fs from 'node:fs';
@@ -110,7 +111,15 @@ function createMock({ access }) {
         return rows;
       }
       case 'patient_tokens': return tokens.filter(t => !f.patient_code || t.patient_code === f.patient_code);
-      case 'visits_long': case 'patients_baseline': case 'user_profiles': case 'project_custom_labs': case 'lab_test_catalog': case 'lab_test_unit_map':
+      case 'patients_baseline': {
+        // 批量对话框打开时按研究编号读取现在的值（patient_code=in.(...)）；其他读取返回空。
+        const list = url.searchParams.get('patient_code');
+        if (!list?.startsWith('in.(')) return [];
+        const codes = list.slice(4, -1).split(',').map(c => c.replace(/^"|"$/g, ''));
+        return board.filter(r => codes.includes(r.patient_code)).map(r => ({ patient_code: r.patient_code, followup_start_date: r.followup_start_date,
+          consent_status: r.consent_status, consent_date: null, consent_version: null, followup_status: r.followup_status, followup_status_date: null }));
+      }
+      case 'visits_long': case 'user_profiles': case 'project_custom_labs': case 'lab_test_catalog': case 'lab_test_unit_map':
       case 'labs_long': case 'meds_long': case 'events_long': case 'variants_long': case 'data_issues': case 'biopsies_long': case 'imaging_long': case 'project_fields': case 'patient_field_values':
         return [];
       default: unknown.push(`GET ${table}`); return [];
@@ -126,18 +135,20 @@ function createMock({ access }) {
       case 'list_project_snapshots': return [];
       case 'list_import_batches': return [];
       case 'get_issue_summary': return { total_open: 0, total_in_prog: 0, total_resolved: 0, total_wontfix: 0 };
-      case 'set_followup_start_date': {
+      case 'set_followup_start_date_checked': {
+        const codes = Object.keys(body.p_expected || {});
         let changed = 0;
-        for (const r of board.filter(x => body.p_patient_codes.includes(x.patient_code))) {
+        for (const r of board.filter(x => codes.includes(x.patient_code))) {
           if (r.followup_start_date !== body.p_start_date) changed++;
           r.followup_start_date = body.p_start_date;
           if (body.p_start_date) { r.next_due_date = dayOffset(90); r.followup_state = r.visit_count ? 'ok' : 'no_visit'; }
         }
-        return { requested: body.p_patient_codes.length, changed, unchanged: body.p_patient_codes.length - changed, followup_start_date: body.p_start_date };
+        return { requested: codes.length, changed, unchanged: codes.length - changed, followup_start_date: body.p_start_date };
       }
-      case 'set_consent_bulk': {
-        for (const r of board.filter(x => body.p_patient_codes.includes(x.patient_code))) r.consent_status = body.p_status;
-        return { requested: body.p_patient_codes.length, changed: body.p_patient_codes.length, unchanged: 0, consent_status: body.p_status };
+      case 'set_consent_bulk_checked': {
+        const codes = Object.keys(body.p_expected || {});
+        for (const r of board.filter(x => codes.includes(x.patient_code))) r.consent_status = body.p_status;
+        return { requested: codes.length, changed: codes.length, unchanged: 0, consent_status: body.p_status };
       }
       case 'create_patient_token_v2': {
         created += 1;
@@ -302,7 +313,7 @@ async function main() {
     assert.equal(await page.getAttribute('#bsDate', 'max'), today);
     assert.equal(await page.inputValue('#bsReason'), '', '原因框不预填');
     assert.ok((await page.getAttribute('#bsReason', 'placeholder')).includes('历史补录'), '原因框用提示文字');
-    assert.equal(await text(page.locator('#bsCodes')), '已选择 2 位患者：H001、H002');
+    await eventually(async () => (await text(page.locator('#bsCodes'))) === '已选择 2 位患者：H001、H002。都还没有设置提醒起算日。', '打开时读取现在的提醒起算日');
     await page.fill('#bsDate', '2014-04-01');
     await page.click('#bsSave');
     assert.ok((await text(page.locator('#bsFeedback'))).includes('H002 的基线日期晚于所选日期'), '前端提前提示早于基线日期');
@@ -313,21 +324,34 @@ async function main() {
     await page.fill('#bsReason', '患者电话13812345678');
     await page.click('#bsSave');
     assert.ok((await text(page.locator('#bsFeedback'))).includes('个人身份信息'));
-    assert.equal(mock.rpcCalls('set_followup_start_date').length, 0, '前端校验未通过时不提交');
+    assert.equal(mock.rpcCalls('set_followup_start_date_checked').length, 0, '前端校验未通过时不提交');
+    assert.equal(mock.rpcCalls('set_followup_start_date').length, 0, '不再调用旧入口');
     // 服务器拒绝时显示中文说明；批量函数带中文提示（hint）的错误优先显示提示，而不是通用译文。
-    mock.errors.set_followup_start_date = { code: 'P0001', message: 'followup_start_before_baseline', details: null, hint: null };
+    mock.errors.set_followup_start_date_checked = { code: 'P0001', message: 'followup_start_before_baseline', details: null, hint: null };
     await page.fill('#bsReason', '历史补录患者\n从今天开始提醒');
     await page.click('#bsSave');
     await eventually(async () => (await text(page.locator('#bsFeedback')))?.includes('提醒起算日不能早于所选患者的基线日期'), '应显示服务器错误的中文说明');
-    mock.errors.set_followup_start_date = { code: 'P0001', message: 'patient_not_found', details: null, hint: '有 1 个研究编号未在本项目找到，请刷新看板后重试；本次没有修改。' };
+    mock.errors.set_followup_start_date_checked = { code: 'P0001', message: 'patient_not_found', details: null, hint: '有 1 个研究编号未在本项目找到，请刷新看板后重试；本次没有修改。' };
     await page.click('#bsSave');
     await eventually(async () => (await text(page.locator('#bsFeedback')))?.includes('有 1 个研究编号未在本项目找到，请刷新看板后重试'), '应优先显示批量场景的中文提示');
     assert.ok(!(await text(page.locator('#bsFeedback'))).includes('请先建立患者基线'), '不得显示单个患者场景的译文');
+    // 打开后已被他人修改：列出研究编号与现在的值，填写保留，可重新读取后再保存。
+    mock.errors.set_followup_start_date_checked = { code: 'P0001', message: 'stale_registry_record', hint: '有 1 位患者已被其他成员或页面修改（H002）；本次没有修改任何患者。请刷新看板核对后再提交。',
+      details: JSON.stringify({ conflicts: [{ patient_code: 'H002', current: { followup_start_date: dayOffset(-3) }, updated_at: tsOffset(0), updated_by: '00000000-0000-4000-8000-0000000000b2' }] }) };
+    await page.click('#bsSave');
+    await eventually(async () => (await text(page.locator('#bsFeedback')))?.includes(`H002（现在：${dayOffset(-3)}`), '冲突时列出研究编号与现在的值');
+    assert.ok((await text(page.locator('#bsFeedback'))).includes('本次没有修改任何患者'));
+    assert.equal(await page.inputValue('#bsReason'), '历史补录患者\n从今天开始提醒', '冲突后保留填写');
+    const baselineReads = () => mock.requests.filter(r => r.path === '/rest/v1/patients_baseline' && r.params.get('patient_code')?.startsWith('in.')).length;
+    const readsAtConflict = baselineReads();
+    await page.click('#bsFeedback button');
+    await eventually(() => baselineReads() > readsAtConflict, '重新读取所选患者');
+    await eventually(async () => (await text(page.locator('#bsFeedback')))?.includes('已重新读取'), '重新读取后提示再保存');
     const readsBefore = fullBoardReads(mock).length;
     await page.click('#bsSave');
     await startModal.waitFor({ state: 'detached' });
-    const startCall = mock.rpcCalls('set_followup_start_date').at(-1).body;
-    assert.deepEqual(startCall, { p_project_id: PROJECT.id, p_patient_codes: ['H001', 'H002'], p_start_date: today, p_reason: '历史补录患者\n从今天开始提醒' }, '多行原因原样提交');
+    const startCall = mock.rpcCalls('set_followup_start_date_checked').at(-1).body;
+    assert.deepEqual(startCall, { p_project_id: PROJECT.id, p_expected: { H001: null, H002: null }, p_start_date: today, p_reason: '历史补录患者\n从今天开始提醒' }, '带打开时的值；多行原因原样提交');
     await eventually(() => fullBoardReads(mock).length > readsBefore, '批量修改后应重新读取看板');
     await eventually(async () => (await text(page.locator('tr[data-patient-code="H001"] td[data-label="下次应随访"]')))?.includes(`提醒起算日 ${today}`), '看板显示新的提醒起算日');
     assert.equal(await page.locator('#boardBulkBar').isHidden(), true, '保存后清除勾选');
@@ -344,7 +368,7 @@ async function main() {
     await page.fill('#bsReason', '起算日设置有误，恢复按基线日期');
     await page.click('#bsSave');
     await startModal.waitFor({ state: 'detached' });
-    assert.deepEqual(mock.rpcCalls('set_followup_start_date').at(-1).body, { p_project_id: PROJECT.id, p_patient_codes: ['P003'], p_start_date: null, p_reason: '起算日设置有误，恢复按基线日期' });
+    assert.deepEqual(mock.rpcCalls('set_followup_start_date_checked').at(-1).body, { p_project_id: PROJECT.id, p_expected: { P003: dayOffset(-20) }, p_start_date: null, p_reason: '起算日设置有误，恢复按基线日期' });
 
     // 4. 批量确认知情同意。
     await checkbox(page, 'H001').check();
@@ -354,6 +378,7 @@ async function main() {
     await consentModal.waitFor();
     assert.deepEqual(await page.locator('#bcStatus option').evaluateAll(o => o.map(x => x.value)), ['unconfirmed', 'consented', 'waiver', 'declined', 'withdrawn'], '与单个患者相同的五种状态');
     assert.equal(await page.inputValue('#bcStatus'), 'consented');
+    await eventually(async () => (await text(page.locator('#bcCodes')))?.includes('现在的同意状态：未确认 2 位'), '打开时读取并显示现在的同意状态');
     assert.equal(await text(page.locator('#bcDateLabel')), '签署日期（可选）');
     assert.equal(await page.locator('#bcLinkNote').isHidden(), true);
     await page.click('#bcSave');
@@ -366,14 +391,16 @@ async function main() {
     await page.fill('#bcDate', dayOffset(-10));
     await page.fill('#bcReason', '纸质同意书存档于研究办公室 A 柜');
     // 服务器拒绝某位患者：显示中文说明与该患者的研究编号，整批未保存。
-    mock.errors.set_consent_bulk = { code: 'P0001', message: 'subscription_required', details: '研究编号 H002；本次没有修改任何患者。', hint: null };
+    mock.errors.set_consent_bulk_checked = { code: 'P0001', message: 'subscription_required', details: '研究编号 H002；本次没有修改任何患者。', hint: null };
     await page.click('#bcSave');
     await eventually(async () => (await text(page.locator('#bcFeedback')))?.includes('（研究编号 H002；本次没有修改任何患者。）'), '应显示出错患者的研究编号');
     assert.ok((await text(page.locator('#bcFeedback'))).includes('只读'), '错误为中文说明');
     assert.ok((await page.evaluate(() => window.__confirms)).some(m => m.includes('将把 2 位患者的知情同意状态登记为“已同意”')), '保存前确认');
     await page.click('#bcSave');
     await consentModal.waitFor({ state: 'detached' });
-    assert.deepEqual(mock.rpcCalls('set_consent_bulk').at(-1).body, { p_project_id: PROJECT.id, p_patient_codes: ['H001', 'H002'], p_status: 'consented', p_version: 'V2.0（2026-03-01）', p_date: dayOffset(-10), p_reason: '纸质同意书存档于研究办公室 A 柜' });
+    const openedAs = consent => ({ consent_status: consent, consent_date: null, consent_version: null, followup_status: 'active', followup_status_date: null });
+    assert.deepEqual(mock.rpcCalls('set_consent_bulk_checked').at(-1).body, { p_project_id: PROJECT.id, p_expected: { H001: openedAs('unconfirmed'), H002: openedAs('unconfirmed') }, p_status: 'consented', p_version: 'V2.0（2026-03-01）', p_date: dayOffset(-10), p_reason: '纸质同意书存档于研究办公室 A 柜' });
+    assert.equal(mock.rpcCalls('set_consent_bulk').length, 0, '不再调用旧入口');
     await eventually(async () => (await text(page.locator('tr[data-patient-code="H001"] td[data-label="知情同意"]'))) === '已同意', '看板更新同意状态');
     // 版本与日期留空时传空值（数据库保留原版本；日期按状态是否改变保留或清空）。
     await checkbox(page, 'P003').check();
@@ -383,7 +410,39 @@ async function main() {
     await page.fill('#bcReason', '伦理委员会批准免除知情同意');
     await page.click('#bcSave');
     await consentModal.waitFor({ state: 'detached' });
-    assert.deepEqual(mock.rpcCalls('set_consent_bulk').at(-1).body, { p_project_id: PROJECT.id, p_patient_codes: ['P003'], p_status: 'waiver', p_version: null, p_date: null, p_reason: '伦理委员会批准免除知情同意' });
+    assert.deepEqual(mock.rpcCalls('set_consent_bulk_checked').at(-1).body, { p_project_id: PROJECT.id, p_expected: { P003: openedAs('unconfirmed') }, p_status: 'waiver', p_version: null, p_date: null, p_reason: '伦理委员会批准免除知情同意' });
+    // 已撤回同意的患者不能在批量中改为其他状态：页面先提示并阻止提交；数据库同样拒绝并列出编号。
+    const d006 = mock.board.find(r => r.patient_code === 'D006');
+    d006.consent_status = 'withdrawn';
+    await checkbox(page, 'P003').check();
+    await checkbox(page, 'D006').check();
+    await page.click('#btnBulkConsent');
+    await consentModal.waitFor();
+    await eventually(async () => (await page.locator('#bcReversal').isVisible()) && (await text(page.locator('#bcReversal'))).includes('D006 已拒绝或撤回知情同意'), '提示已撤回同意的患者');
+    await page.fill('#bcReason', '补登记同意书');
+    const consentCalls = mock.rpcCalls('set_consent_bulk_checked').length;
+    await page.click('#bcSave');
+    assert.ok((await text(page.locator('#bcFeedback'))).includes('D006'), '阻止提交并写明编号');
+    assert.equal(mock.rpcCalls('set_consent_bulk_checked').length, consentCalls, '前端阻止时不提交');
+    await page.selectOption('#bcStatus', 'withdrawn');
+    assert.equal(await page.locator('#bcReversal').isHidden(), true, '保持撤回不受限制');
+    await page.selectOption('#bcStatus', 'consented');
+    // 打开后被他人修改：显示编号，填写保留。
+    d006.consent_status = 'unconfirmed';
+    await page.click('[data-registry-modal="bulkConsent"] [data-modal-close]');
+    await consentModal.waitFor({ state: 'detached' });
+    await page.click('#btnBulkConsent');
+    await consentModal.waitFor();
+    await eventually(async () => (await text(page.locator('#bcCodes')))?.includes('现在的同意状态'), '重新打开后读取');
+    await page.fill('#bcReason', '补登记同意书');
+    mock.errors.set_consent_bulk_checked = { code: 'P0001', message: 'stale_registry_record', hint: null,
+      details: JSON.stringify({ conflicts: [{ patient_code: 'P003', current: { consent_status: 'withdrawn' }, updated_at: tsOffset(0), updated_by: '00000000-0000-4000-8000-0000000000b2' }] }) };
+    await page.click('#bcSave');
+    await eventually(async () => (await text(page.locator('#bcFeedback')))?.includes('P003（现在：撤回'), '冲突时列出编号与现在的同意状态');
+    assert.equal(await page.inputValue('#bcReason'), '补登记同意书', '冲突后保留填写');
+    await page.click('[data-registry-modal="bulkConsent"] [data-modal-close]');
+    await consentModal.waitFor({ state: 'detached' });
+    await page.evaluate(() => document.querySelectorAll('#patientsList tbody input[data-select-code]:checked').forEach(b => b.click()));
 
     // 5. 生成新链接时可勾选同时撤销此前仍有效的链接：默认不勾选；勾选后生成前确认并写明条数；只撤销生成前已有的有效链接。
     await page.click('tr[data-patient-code="L004"] [data-act="links"]');
