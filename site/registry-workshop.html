@@ -21,7 +21,7 @@
 .qa-tile span{font-size:14px}.qa-tile b{font-size:clamp(23px,3vw,30px);letter-spacing:-.03em;line-height:1.4}.qa-tile i{font-style:normal;font-size:14px;font-weight:500}.qa-tile.green{color:#00685b;background:#edf9f6;border-color:#cdece4}.qa-tile.amber{color:#8b510a;background:#fff8eb;border-color:#f2e3c6}
 .qa-compare{display:grid;grid-template-columns:1.65fr 1fr;align-items:center;gap:18px;border-radius:14px;background:#f5f8fc;padding:20px}
 .qa-report{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fc;border-radius:12px;padding:18px;margin:8px 0 0;font:inherit;line-height:1.8;color:var(--ink)}.qa-peer{background:white;padding:12px;border-radius:12px}.qa-peer>small{display:block;margin:5px 0 10px}.qa-peer .qa-line{grid-template-columns:minmax(90px,1fr) 3fr max-content}
-.qa-compare aside{border-left:1px solid #ccdae4;padding-left:20px;font-size:14px}.qa-compare aside b{color:#007365;font-size:19px}
+.qa-compare aside{border-left:1px solid #ccdae4;padding-left:20px;font-size:14px}.qa-compare aside b{color:#007365;font-size:19px}.qa-compare aside small{display:block;margin-top:8px;color:#5b6b7a;font-size:12px}
 .qa-gauge{display:grid;align-items:center;grid-template-columns:114px 1fr 82px;gap:10px;margin-top:10px;font-size:13px}
 .qa-gauge div{border-radius:10px;background:#e1eaf0;overflow:hidden}.qa-gauge i{display:block;height:9px;border-radius:10px;background:#159586}.qa-gauge+.qa-gauge i{background:#4282b5}.qa-gauge b{text-align:right}
 .qa-root .qa-info{font-size:13px;color:var(--soft);margin:9px 0 16px}.qa-root .qa-info summary{font-size:13px;color:var(--ink);padding:5px 0;cursor:pointer}
@@ -107,7 +107,7 @@ const okDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFin
 const percent=(a,b)=>b?(a*100/b).toFixed(1).replace(/\.0$/,'')+'%':'—';
 const button=(op,label,cls='',attrs='')=>'<button type="button" class="qa-btn '+cls+'" data-qa="'+op+'" '+attrs+'>'+label+'</button>';
 const rowLabel=r=>r.patient_code||'编号缺失';
-const groups={todo:'待核对',missing:'资料缺项',same:'同日多条',server:'平台待处理',change:'口径差异',all:'全部记录'};
+const groups={todo:'待核对',missing:'资料缺项',same:'同日多条',server:'平台待处理',change:'两种完整率相差',all:'全部记录'};
 function inspectProject(pid,visits,issues){
   if(!pid||![visits,issues].every(a=>Array.isArray(a)&&a.every(r=>r?.project_id===pid&&r.id)&&new Set(a.map(r=>r.id)).size===a.length))throw Error('scope');
   if(visits.some(r=>VISIT_COLUMNS.split(',').some(k=>!Object.hasOwn(r,k)))||issues.some(x=>!x.status||!x.record_type))throw Error('projection');
@@ -142,9 +142,10 @@ function inspectProject(pid,visits,issues){
 function reportText(d,stamp,mode){
   return ['肾域·科研   /   科研智能助手',mode+'  ·  本次读取汇总  ·  '+stamp,
    '本报告不含项目名称、研究编号、行级数据和自由文本。','',
-   '已登记随访记录 '+d.total+' 条','核心四项齐全 '+d.core+' / '+d.total+'  '+percent(d.core,d.total),
-   '仅要求随访日期与血肌酐有值 '+d.scr+' / '+d.total+'  '+percent(d.scr,d.total),
-   '放宽口径多计 '+d.hits.change+' 条。两种口径均以所有已登记随访行为分母。',
+   '已登记随访记录 '+d.total+' 条',
+   '日期和收缩压、舒张压、血肌酐、尿蛋白肌酐比都齐 '+d.core+' / '+d.total+'  '+percent(d.core,d.total),
+   '只核日期和血肌酐 '+d.scr+' / '+d.total+'  '+percent(d.scr,d.total),
+   '两种完整率相差 '+d.hits.change+' 条。分母相同，都是全部已登记随访。完整率只说明字段是否填写齐全，不说明能否用于某项分析；应随访完成率另行计算。',
    '待核对随访 '+d.hits.todo+' 条（按原记录去重），其中缺项或格式待核 '+d.hits.missing+' 条。同编号同日多条 '+d.conflicts+' 组。',
    '平台待处理问题 '+d.open+' 条，其中其他类型或无法关联随访 '+d.other+' 条。接受不修复 '+d.accepted+' 条，未视作已更正。',
    '核心四项为收缩压、舒张压、血肌酐和尿蛋白肌酐比，另须有随访日期。零分母没有可计算的比例。',
@@ -169,8 +170,8 @@ function mountAssistant(root,host){
     let view=head+'<div class="qa-sub" role="status">本次读取 '+esc(stamp)+' · '+(a.write?'更正须人工确认':'当前仅可查看')+' · '+(!d.total?'暂无可下载记录':a.exportable?'可下载汇总':'不可导出')+'</div>'+
     '<div class="qa-metrics">'+tile('已登记随访',d.total+' <i>条</i>','保留全部原记录')+tile('核心四项完整率',percent(d.core,d.total),d.core+' / '+d.total+' 条齐全','green')+tile('待核对随访',d.hits.todo+' <i>条</i>','按记录去重 · 同日多条 '+d.conflicts+' 组','amber')+tile('平台待处理',d.open+' <i>条</i>','其他类型或未关联 '+d.other+' 条')+'</div>';
     const gauge=(name,num)=>'<div class="qa-gauge"><span>'+name+'</span><div><i style="width:'+(d.total?num*100/d.total:0)+'%"></i></div><b>'+num+' / '+d.total+'</b></div>';
-    view+='<div class="qa-compare"><div><h3>同一批随访，换个口径看</h3>'+gauge('日期与核心四项',d.core)+gauge('日期与血肌酐',d.scr)+'</div><aside>'+(d.total?'只看血肌酐会多计 <b>'+d.hits.change+'</b> 条。':'暂无随访，完整率不可计算。')+(d.hits.change?button('filter:change','查看差异 →','link'):'')+'</aside></div>';
-    view+='<details class="qa-info"><summary>统计口径与边界</summary>四项是统一查看口径，不能代替项目方案。未要求采集的字段不要补填。每条随访按记录计一次，分母包含同一编号同日的多条记录。两种口径均需有效日期。核心四项为收缩压、舒张压、血肌酐、尿蛋白肌酐比（UPCR）。0 视为有值，仅核对填写情况。不能据此判定测量合理性、入组资格或应随访完成率。平台问题按问题条数统计，已接受不修复 '+d.accepted+' 条，不视为已更正。读取并非冻结版本。</details>';
+    view+='<div class="qa-compare"><div><h3>同一批随访的两种完整率</h3>'+gauge('日期 + 四项都齐',d.core)+gauge('只核日期 + 血肌酐',d.scr)+'</div><aside>'+(d.total?'同样 <b>'+d.total+'</b> 条随访，日期和收缩压、舒张压、血肌酐、尿蛋白肌酐比都齐的有 <b>'+d.core+'</b> 条。只核日期和血肌酐有 <b>'+d.scr+'</b> 条。'+(d.hits.change?'':'两种算法结果相同。'):'暂无随访，完整率不可计算。')+(d.hits.change?button('filter:change','查看相差的 '+d.hits.change+' 条 →','link'):'')+'<small>只说明字段是否填写齐全，不说明能否用于某项分析。</small></aside></div>';
+    view+='<details class="qa-info"><summary>完整率怎么算、不说明什么</summary>两种完整率的分母相同：本项目全部已登记随访，每条记录计一次（同一编号同日的多条都计入）。两种都要求有有效的随访日期；一种再要求收缩压、舒张压、血肌酐、尿蛋白肌酐比（UPCR）都有值，另一种只要求血肌酐有值。0 视为有值。四项只是统一的查看口径，不能代替项目方案；方案未要求采集的字段不要补填。完整率只说明字段是否填写齐全，不判定数值是否合理、患者是否符合入组，也不说明数据能否用于某项分析。应随访完成率（按方案应随访的次数中实际完成了多少）是另一项指标，需另行计算。平台问题按问题条数统计，已接受不修复 '+d.accepted+' 条，不视为已更正。读取并非冻结版本。</details>';
     view+='<div class="qa-toolbar" role="group" aria-label="筛选核对记录">'+Object.entries(groups).map(([k,v])=>button('filter:'+k,v+' '+d.hits[k],'tab','aria-pressed="'+(key===k)+'"')).join('')+'</div>';
     if(d.total&&a.exportable)view+='<details class="qa-info"><summary>预览汇总报告 · 不含研究编号</summary><pre class="qa-report">'+esc(reportText(d,stamp,host.mode))+'</pre></details>';
     if(obj){

@@ -17,7 +17,7 @@
 .qa-tile span{font-size:14px}.qa-tile b{font-size:clamp(23px,3vw,30px);letter-spacing:-.03em;line-height:1.4}.qa-tile i{font-style:normal;font-size:14px;font-weight:500}.qa-tile.green{color:#00685b;background:#edf9f6;border-color:#cdece4}.qa-tile.amber{color:#8b510a;background:#fff8eb;border-color:#f2e3c6}
 .qa-compare{display:grid;grid-template-columns:1.65fr 1fr;align-items:center;gap:18px;border-radius:14px;background:#f5f8fc;padding:20px}
 .qa-report{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fc;border-radius:12px;padding:18px;margin:8px 0 0;font:inherit;line-height:1.8;color:var(--ink)}.qa-peer{background:white;padding:12px;border-radius:12px}.qa-peer>small{display:block;margin:5px 0 10px}.qa-peer .qa-line{grid-template-columns:minmax(90px,1fr) 3fr max-content}
-.qa-compare aside{border-left:1px solid #ccdae4;padding-left:20px;font-size:14px}.qa-compare aside b{color:#007365;font-size:19px}
+.qa-compare aside{border-left:1px solid #ccdae4;padding-left:20px;font-size:14px}.qa-compare aside b{color:#007365;font-size:19px}.qa-compare aside small{display:block;margin-top:8px;color:#5b6b7a;font-size:12px}
 .qa-gauge{display:grid;align-items:center;grid-template-columns:114px 1fr 82px;gap:10px;margin-top:10px;font-size:13px}
 .qa-gauge div{border-radius:10px;background:#e1eaf0;overflow:hidden}.qa-gauge i{display:block;height:9px;border-radius:10px;background:#159586}.qa-gauge+.qa-gauge i{background:#4282b5}.qa-gauge b{text-align:right}
 .qa-root .qa-info{font-size:13px;color:var(--soft);margin:9px 0 16px}.qa-root .qa-info summary{font-size:13px;color:var(--ink);padding:5px 0;cursor:pointer}
