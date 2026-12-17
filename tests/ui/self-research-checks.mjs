@@ -5,15 +5,45 @@ import { VISIT_IMPORT_FIELDS } from '../../site/lib/registry-data.js';
 
 export async function verifyGuide({browser,origin,openWorkspace,access,shot,defaultData}) {
   {
+    // 新注册账号：还没有试用到期日（试用从创建首个项目开始），只有 1 个名额。
     const {context,page,mock,pageErrors} = await openWorkspace(browser,origin,{
-      data:{ ...defaultData, projects:[], overviews:[] }, expect:'new'
+      data:{ ...defaultData, projects:[], overviews:[], quota:{plan:'trial',can_write:false,ends_at:null,trial_expires_at:null,quota:1,used:0,remaining:1} }, expect:'new'
     });
     assert.equal(await page.locator('#selfResearch [aria-current=step]').getAttribute('data-step'),'0');
     assert.equal(await page.isDisabled('#btnCreateProject'),false);
     assert.equal(mock.rpcCalls('create_project').length,0);
+    await page.locator('#trialBadge',{hasText:'试用未开始'}).waitFor({timeout:5000});
+    const badge=await page.locator('#trialBadge').textContent();
+    assert.ok(badge.startsWith('试用未开始 · 创建首个项目后开始 30 天')&&!/到期|只读/.test(badge),badge);
+    assert.match(await page.getAttribute('#trialBadge','class'),/\bok\b/,'试用未开始不显示为警示');
+    assert.equal(await page.locator('#projectsList a[href="/registry-workshop.html"]').count(),1,'空项目页默认推荐模拟工作台');
+    assert.equal(await page.locator('#btnSeedDemo').count(),0,'只剩 1 个名额时不提供占名额的演示项目');
+    assert.match(await page.locator('#projectsList').textContent(),/剩余 1 个，留给正式项目/);
     await shot(page,'guide-new');
     assert.deepEqual(pageErrors,[]);
     assert.deepEqual(mock.external,[]);
+    await context.close();
+  }
+  {
+    // 名额充足（载入后仍有名额）时才提供“在本账号载入演示项目”，并经 create_project 建项，不直接写 projects 表。
+    const {context,page,mock,pageErrors} = await openWorkspace(browser,origin,{
+      data:{ ...defaultData, projects:[], overviews:[], quota:{plan:'pro',can_write:true,ends_at:'2099-01-01T00:00:00Z',quota:3,used:0,remaining:3} }, expect:'new'
+    });
+    const seed=page.locator('#btnSeedDemo');
+    await seed.waitFor({timeout:5000});
+    assert.match(await seed.textContent(),/占用 1 个名额，剩余 3/);
+    await seed.click();
+    const posted=t=>mock.requests.filter(r=>r.method==='POST'&&r.path.endsWith('/rest/v1/'+t));
+    for(let i=0;i<80&&posted('visits_long').length===0;i++)await page.waitForTimeout(100);
+    const created=mock.rpcCalls('create_project');
+    assert.equal(created.length,1,'演示项目经 create_project 创建');
+    assert.equal(created[0].body.p_module,'IGAN');assert.equal(created[0].body.p_center_code,'DEMO01');assert.equal(created[0].body.p_followup_interval_days,90);
+    assert.equal(posted('projects').length,0,'不直接写 projects 表（数据库只允许经 create_project 建项）');
+    const demoId='10000000-0000-4000-8000-0000000000d1';
+    const baseline=posted('patients_baseline').flatMap(r=>r.body),visits=posted('visits_long').flatMap(r=>r.body);
+    assert.equal(baseline.length,8,'演示项目 8 位模拟患者');assert.equal(visits.length,31,'演示项目 31 次随访');
+    assert.ok([...baseline,...visits].every(r=>r.project_id===demoId),'演示数据写入新建的演示项目');
+    assert.deepEqual(pageErrors,[]);
     await context.close();
   }
   {

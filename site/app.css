@@ -190,7 +190,9 @@ button.fu-tile:hover{border-color:rgba(37,99,235,.4);background:rgba(37,99,235,.
 .fu-check label{display:flex;align-items:center;gap:6px;margin-top:34px;font-size:13px;color:var(--text);}
 .fu-check input{width:auto;}
 .fu-context{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(37,99,235,.05);color:#1e3a5f;line-height:1.6;}
-.fu-context:empty{display:none;}
+/* 空时保留一行提示，不收起：填入患者信息时不把下方“保存”按钮挤走（录入研究编号后第一次点击落空）。 */
+.fu-context{min-height:calc(1.6em + 16px);box-sizing:border-box;}
+.fu-context:empty::before{content:"输入研究编号后，这里显示该患者的基线日期和最近随访。";color:#64748b;}
 .fu-warn-line{color:#92400e;}
 .fu-bulkbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;padding:8px 12px;border:1px solid var(--border);border-radius:12px;background:#f8fafc;}
 .fu-bulkbar[hidden]{display:none;}

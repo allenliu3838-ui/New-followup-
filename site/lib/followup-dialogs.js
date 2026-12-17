@@ -187,16 +187,44 @@ export function createFollowupDialogs(deps) {
     const fixed = !!initialCode;
     let contextEpoch = 0;
     let contextAbort = null;
+    let shownCode = null;      // 患者信息框当前对应的研究编号：同一编号不再清空重画（重画会让下方按钮上下跳动）
+    let contextTimer = null;
+    // 指针按下到这次点击结束之间不改动患者信息框的高度：
+    // 输入研究编号后直接点“保存”时，输入框失焦会刷新信息框，若此时把按钮挤到别处，按下和松开落在不同位置，第一次点击就会落空。
+    let pointerHeld = false;
+    let releaseTimer = null;
+    const afterPointer = [];
+    const whenPointerFree = fn => { if (pointerHeld) afterPointer.push(fn); else fn(); };
+    const releasePointer = () => {
+      clearTimeout(releaseTimer); releaseTimer = null;
+      if (!pointerHeld) return;
+      pointerHeld = false;
+      for (const fn of afterPointer.splice(0)) fn();
+    };
+    const pointerListeners = [
+      ['pointerdown', () => { pointerHeld = true; clearTimeout(releaseTimer); }],
+      // 触屏点按时 pointerup 先于失焦和 click，稍等这次点击完成再放开。
+      ['pointerup', () => { clearTimeout(releaseTimer); releaseTimer = setTimeout(releasePointer, 400); }],
+      ['pointercancel', releasePointer],
+      ['click', () => setTimeout(releasePointer, 0)],
+    ];
+    for (const [type, fn] of pointerListeners) window.addEventListener(type, fn, true);
     // 使“上次记录”的在途读取失效：换人、录下一位或关闭对话框后，迟到的结果不会显示在下一位患者下面。
     const cancelContextRead = () => {
       contextEpoch += 1;
       try { contextAbort?.abort(); } catch { /* 忽略 */ }
       contextAbort = null;
     };
+    const closeVisitEntry = () => {
+      cancelContextRead();
+      clearTimeout(contextTimer); clearTimeout(releaseTimer);
+      afterPointer.length = 0;
+      for (const [type, fn] of pointerListeners) window.removeEventListener(type, fn, true);
+    };
     const modal = openModal({
       id: 'visitEntry',
       title: '录入随访',
-      onClose: cancelContextRead,
+      onClose: closeVisitEntry,
       html: `<p class="muted small">项目：${escapeHtml(op.project.name)}。同一患者同一天只保留一条随访；内容完全相同的重复提交不会重复保存。请只使用研究编号，勿录入姓名等身份信息。</p>
 <div class="fu-grid">
   <div><label for="veCode">研究编号</label><input id="veCode" list="patientCodeOptions" autocomplete="off" maxlength="64" value="${escapeHtml(initialCode)}"${fixed ? ' readonly' : ''}/></div>
@@ -280,9 +308,19 @@ export function createFollowupDialogs(deps) {
       q('#veMissing').textContent = missing.length && missing.length < 4 ? `未填写：${missing.join('、')}。可以保存，缺失项会计入“核心四项完整率”。` : '';
     }
 
+    function scheduleContext() {
+      clearTimeout(contextTimer);
+      contextTimer = setTimeout(refreshContext, 350);
+    }
+
     async function refreshContext() {
+      clearTimeout(contextTimer); contextTimer = null;
+      if (!modal.isOpen()) return;
       const box = q('#veContext');
       const code = fields.code.value.trim();
+      if (code === shownCode) return;
+      if (pointerHeld) { whenPointerFree(refreshContext); return; }
+      shownCode = code;
       cancelContextRead();
       const epoch = contextEpoch;
       box.replaceChildren();
@@ -321,7 +359,7 @@ export function createFollowupDialogs(deps) {
         const v = data[0];
         const last = document.createElement('div');
         last.textContent = `上次记录（${v.visit_date}）：血压 ${v.sbp ?? '—'}/${v.dbp ?? '—'} mmHg · 血肌酐 ${v.scr_umol_l ?? '—'} μmol/L · UPCR ${v.upcr ?? '—'} mg/g。请对照单位核对本次数值。`;
-        box.append(last);
+        whenPointerFree(() => { if (epoch === contextEpoch && modal.isOpen() && shownCode === code) box.append(last); });
       } catch { /* 上次记录只是参考信息，读取失败不影响录入 */ }
     }
 
@@ -339,6 +377,7 @@ export function createFollowupDialogs(deps) {
       fields.code.value = '';
       lastSplit = null;
       q('#veContext').replaceChildren();
+      shownCode = '';
       refreshHints();
       setFeedback(feedback, `${message} 请输入下一位患者的研究编号（随访日期已保留）。`, tone);
       fields.code.focus();
@@ -416,6 +455,7 @@ export function createFollowupDialogs(deps) {
     fields.date.addEventListener('change', refreshDateHint);
     for (const key of ['scr', 'upcr', 'height', 'notes']) fields[key].addEventListener('input', refreshHints);
     for (const key of ['scrUnit', 'upcrUnit']) fields[key].addEventListener('change', refreshHints);
+    fields.code.addEventListener('input', scheduleContext);
     fields.code.addEventListener('change', refreshContext);
     q('#veSave').addEventListener('click', () => submit(false));
     q('#veSaveNext').addEventListener('click', () => submit(true));

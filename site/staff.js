@@ -472,6 +472,9 @@ let renderedForUser = null;   // 已为哪个用户加载过工作台数据（�
 
 let projects = [];
 let selectedProject = null;
+let accountQuota=null;     // 最近一次 check_project_quota 结果：空项目页据此决定是否提供“在账号内载入演示项目”
+let demoSeeding=false;     // 正在载入演示项目
+let projectsLoaded=false;  // 项目列表已至少读取一次（避免列表未读完时误显示“还没有项目”）
 let patients = [];           // 随访看板行（v_patient_followup_status），id = 基线记录 id
 let patientsLoaded = false;
 let projectOverview = null;
@@ -731,11 +734,12 @@ async function loadUserSubscriptionBadge(){
     const {data,error}=await sb.rpc('check_project_quota');if(!sameIdentity(identity))return;if(error)throw error;
     const q=Array.isArray(data)?data[0]:data;if(!q)throw new Error('服务器未返回账户权益');
     const status=accountStatusLabel(q);
+    accountQuota=q;if(!projects.length&&projectsLoaded)renderEmptyProjects();
     const end=status.end,left=end?daysLeft(end):null;
-    el.trialBadge.className=status.writable?'badge ok':'badge warn';
+    el.trialBadge.className=status.writable||status.notStarted?'badge ok':'badge warn';
     el.trialBadge.textContent=`${status.state}${end?' · 到期 '+fmtDate(end):''} · 项目 ${q.used ?? 0}/${q.quota ?? '—'}`;
     el.trialBadge.style.display='inline-flex';
-    if(el.upgradeBtn){el.upgradeBtn.href='/checkout';el.upgradeBtn.textContent=(q.plan||'trial')==='trial'?'查看订阅':'续费';el.upgradeBtn.style.display=(!status.writable||(left!==null&&left<=30))?'inline-flex':'none';}
+    if(el.upgradeBtn){el.upgradeBtn.href='/checkout';el.upgradeBtn.textContent=(q.plan||'trial')==='trial'?'查看订阅':'续费';el.upgradeBtn.style.display=((!status.writable&&!status.notStarted)||(left!==null&&left<=30))?'inline-flex':'none';}
   }catch(e){if(!sameIdentity(identity))return;el.trialBadge.className='badge warn';el.trialBadge.textContent='账户权益读取失败，请刷新重试';el.trialBadge.style.display='inline-flex';if(el.upgradeBtn)el.upgradeBtn.style.display='none';}
 }
 function renderTrialBadge(){loadUserSubscriptionBadge();}
@@ -1281,7 +1285,7 @@ async function loadProjects(){
   const { data, error } = await sb.from("projects").select("*").order("created_at", {ascending:false});
   if(!sameIdentity(identity))return;
   if (error){ toast("读取项目失败：" + registryErrorMessage(error)); return; }
-  projects = data || [];
+  projects = data || [];projectsLoaded=true;
   if (!projects.length && !researchFirstProject) {
     const panel = document.getElementById('selfResearch');
     if (panel) panel.open = true;
@@ -1291,21 +1295,35 @@ async function loadProjects(){
   renderProjects();
 }
 
+/** 空项目页：推荐模拟工作台；载入后仍有名额时才提供“在本账号载入演示项目”。账户权益读到后单独重画这一块（不触发项目信息与徽章重读）。 */
+function renderEmptyProjects(){
+  if(demoSeeding&&el.projectsList.querySelector('#btnSeedDemo'))return; // 正在载入演示项目：不换掉忙碌中的按钮，避免重复创建
+  el.projectsList.innerHTML = "";
+  // Empty state — invite user to create a project or load a practice project
+  const hint = document.createElement("div");
+  hint.style.cssText = "margin-top:10px;padding:14px;border:1.5px dashed rgba(37,99,235,.3);border-radius:14px;background:rgba(37,99,235,.04);";
+  const remaining=!accountQuota?NaN:accountQuota.remaining!=null?Number(accountQuota.remaining):Number(accountQuota.quota)-Number(accountQuota.used);
+  // 演示项目会占用一个正式名额。试用账号只有 1 个名额：在账号内载入演示后就不能再建正式项目，所以只在载入后仍有名额时提供。
+  const demoInAccount=Number.isFinite(remaining)&&remaining>=2;
+  hint.innerHTML = `
+    <div style="font-weight:700;font-size:14px;margin-bottom:6px;">还没有项目</div>
+    <div class="muted small" style="margin-bottom:10px;">
+      如已有项目，请核对登录账号和项目成员权限，无需重新导入。想先熟悉流程：打开模拟工作台，用虚构数据练习录入、核对和导出：不需要登录，不占项目名额，练习数据只留在那个页面，不写入本账号。
+    </div>
+    <div class="btnbar" style="margin:0">
+      <a class="btn small primary" href="/registry-workshop.html" target="_blank" rel="noopener noreferrer">打开模拟工作台（不占名额）</a>
+      ${demoInAccount?`<button class="btn small" id="btnSeedDemo">在本账号载入 IgAN 演示项目（占用 1 个名额，剩余 ${remaining}）</button>`:''}
+    </div>
+    ${demoInAccount||!accountQuota?'':`<div class="muted small" style="margin-top:8px;">本账号项目名额剩余 ${Number.isFinite(remaining)?remaining:'—'} 个，留给正式项目；演示请用模拟工作台。</div>`}`;
+  el.projectsList.appendChild(hint);
+  hint.querySelector("#btnSeedDemo")?.addEventListener("click", seedDemoData);
+}
+
 function renderProjects(){
   el.projectsList.innerHTML = "";
 
   if (projects.length === 0){
-    // Empty state — invite user to create a project or load a practice project
-    const hint = document.createElement("div");
-    hint.style.cssText = "margin-top:10px;padding:14px;border:1.5px dashed rgba(37,99,235,.3);border-radius:14px;background:rgba(37,99,235,.04);";
-    hint.innerHTML = `
-      <div style="font-weight:700;font-size:14px;margin-bottom:6px;">还没有项目</div>
-      <div class="muted small" style="margin-bottom:10px;">
-        如已有项目，请核对登录账号和项目成员权限，无需重新导入。<a href="/registry-workshop.html" target="_blank" rel="noopener noreferrer">先用模拟工作台练习（不占项目名额）</a>。下方载入演示项目会占用一个正式名额。
-      </div>
-      <button class="btn small" id="btnSeedDemo">加载 IgAN 演示项目（8 位模拟患者）</button>`;
-    el.projectsList.appendChild(hint);
-    hint.querySelector("#btnSeedDemo").addEventListener("click", seedDemoData);
+    renderEmptyProjects();
     if (el.newProjectDetails) el.newProjectDetails.open = true;
   } else {
     projects.forEach(p=>{
@@ -1428,6 +1446,9 @@ async function createProject(){
     toast("项目已创建");
     el.projName.value = "";
     el.projDesc.value = "";
+    el.projCenter.value = "";
+    if (el.projInterval) el.projInterval.value = el.projInterval.defaultValue || "90";
+    el.projModule.selectedIndex = 0;
     await loadProjects();
     if(!sameIdentity(identity))return;
     // select newest
@@ -1443,28 +1464,26 @@ async function createProject(){
 // ─── Demo data seeder ─────────────────────────────────────────────────────────
 async function seedDemoData(){
   const btn = document.getElementById("btnSeedDemo");
-  if(!confirm("将在当前账号下创建一个只含模拟数据的独立演示项目，并占用一个项目名额。继续？"))return;
+  if(!confirm("将在当前账号下创建一个只含模拟数据的独立演示项目（8 位模拟患者、31 次随访），并占用 1 个项目名额。只想练习可改用模拟工作台，不占名额。继续？"))return;
   const identity=captureIdentity();
+  if(demoSeeding)return;
+  demoSeeding=true;
   let createdDemo=null;
   const demoFeedback=qs('#demoSeedFeedback');if(demoFeedback){demoFeedback.textContent='';demoFeedback.style.display='none';}
   setBusy(btn,true);
 
   try{
-    // 1. Create demo project
-    const { data: proj, error: pe } = await sb.from("projects")
-      .insert({
-        name: "IgAN 多中心演示项目（DEMO）",
-        center_code: "DEMO01",
-        module: "IGAN",
-        registry_type: "igan",
-        description: "演示数据集，含8位完全模拟患者与随访记录，仅用于练习录入、核对和导出，不用于研究结论。"
-      })
-      .select()
-      .single();
+    // 1. 与“创建项目”同一入口（create_project）：名额、试用起算与账户权益由数据库统一核对，不直接写 projects 表。
+    const demoName="IgAN 多中心演示项目（DEMO）";
+    const { data: pid, error: pe } = await sb.rpc("create_project", {
+      p_name: demoName, p_center_code: "DEMO01", p_module: "IGAN",
+      p_description: "演示数据集，含8位完全模拟患者与随访记录，仅用于练习录入、核对和导出，不用于研究结论。",
+      p_followup_interval_days: 90
+    });
     if (pe) throw pe;
-    createdDemo={id:proj.id,name:proj.name||"IgAN 多中心演示项目（DEMO）"};
+    if (!pid) throw new Error("服务器未返回演示项目编号");
+    createdDemo={id:pid,name:demoName};
     if(!sameIdentity(identity))return;
-    const pid = proj.id;
 
     // 2. Patient baselines (realistic IgAN cohort, mix of stable/progressive)
     const patients = [
@@ -1551,8 +1570,8 @@ async function seedDemoData(){
       toast(detail);
       const hint=qs('#demoSeedFeedback');if(hint){hint.textContent=detail;hint.style.display='block';}
     }else toast("演示项目创建失败，未确认创建成功：" + registryErrorMessage(e));
-    if (btn){ btn.disabled = false; btn.textContent = "加载 IgAN 演示项目（8 位模拟患者）"; }
-  }finally{setBusy(btn,false);}
+    if (btn) btn.disabled = false;
+  }finally{demoSeeding=false;setBusy(btn,false);}
 }
 // ──────────────────────────────────────────────────────────────────────────────
 
@@ -2068,6 +2087,7 @@ async function addQualitativeLab(op, patient_code, lab_test_code, reason){
     if (el.labQcReason) el.labQcReason.value = "";
     if (el.labQcReasonCol) el.labQcReasonCol.style.display = "none";
     await loadExtras();
+    loadIssueSummary();if(currentContext(op))loadOverview(op);
   }catch(e){
     console.error(e);
     toast("添加失败：" + registryErrorMessage(e));
@@ -2183,7 +2203,7 @@ async function addLab(){
     updateLabUnits(); // reset custom field visibility
     await loadExtras();
     await loadSnapshots();
-    loadIssueSummary();
+    loadIssueSummary();if(currentContext(op))loadOverview(op);
   }catch(e){
     console.error(e);
     const hint = e?.message || String(e);
@@ -2518,7 +2538,7 @@ async function confirmFreeze({download=false}={}){
   const empty=o&&Number(o.n_patients)===0;
   const scope=o?`基线 ${escapeHtml(o.n_patients)} 例、随访 ${escapeHtml(o.n_visits)} 条`:'人数暂时读取失败，以确认时服务器上的数据为准';
   const modal=openModal({id:'freezeConfirm',title:download?'创建冻结版本并导出分析包':'冻结当前数据版本',html:`<p>项目：<b>${escapeHtml(op.project.name)}</b>（中心代码 ${escapeHtml(op.project.center_code||'—')}）</p>
-<p>将冻结的数据：本项目当前的全部记录——${scope}，以及化验、用药、终点事件、肾活检记录、移植扩展表和数据质控问题，按服务器上同一时刻的数据保存。</p>
+<p>将冻结的数据：本项目当前的全部记录——${scope}，以及化验、用药、基因变异、终点事件、肾活检记录、影像记录、自定义入组字段、移植扩展表和数据质控问题，按服务器上同一时刻的数据保存。</p>
 <ul class="small">
 <li>确认后会在本项目<b>新增一个冻结数据版本</b>（快照编号 KS-…），内容与 SHA-256 校验值永久保存，<b>不能修改或删除</b>。冻结不影响之后的录入和更正。</li>
 ${download?'<li>随后下载基于这个版本的分析包 ZIP（数据表、质控报告、分析脚本和文件校验值）。</li>':'<li>只保存版本，不下载文件；之后可在“数据快照”列表中下载分析包或冻结数据。</li>'}
@@ -2538,7 +2558,7 @@ ${empty?'<p class="fu-warn-line small" id="fzEmpty">本项目还没有患者记�
 function frozenSummary(frozen){
   const tables=frozen?.content?.tables||{},n=t=>Array.isArray(tables[t])?tables[t].length:0;
   const at=frozen?.content?.captured_at?formatLocalDateTime(frozen.content.captured_at):'';
-  return `${at?`冻结于 ${at}，`:''}基线 ${n('patients_baseline')} 例、随访 ${n('visits_long')} 条，SHA-256 ${String(frozen?.content_sha256||'').slice(0,12)}…`;
+  return `${at?`冻结于 ${at}，`:''}基线 ${n('patients_baseline')} 例、随访 ${n('visits_long')} 条，SHA-256 ${String(frozen?.content_sha256||'')}`;
 }
 function freezeFailureText(e){
   const reason=registryErrorMessage(e).replace(/。$/,'');
@@ -2550,6 +2570,12 @@ function showFreezeResult(result){
   if(!el.snapshotOut)return;
   if(!result){el.snapshotOut.style.display='none';el.snapshotOut.textContent='';delete el.snapshotOut.dataset.tone;return;}
   el.snapshotOut.style.display='block';el.snapshotOut.textContent=result.text;el.snapshotOut.dataset.tone=result.tone;
+  // 完整 SHA-256 供论文或伦理材料引用：给一个复制按钮，避免手抄 64 位出错。
+  if(result.sha256){
+    const copy=document.createElement('button');copy.type='button';copy.className='btn small';copy.style.marginLeft='8px';copy.textContent='复制 SHA-256';
+    copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(result.sha256);copy.textContent='已复制';}catch{copy.textContent='复制失败，请手动选中';}});
+    el.snapshotOut.append(' ',copy);
+  }
   if(result.tone==='error')toast(result.text);
 }
 async function runFreeze(op,{download,btn}){
@@ -2565,9 +2591,9 @@ async function runFreeze(op,{download,btn}){
   try{
     if(download){
       const {filename}=await buildAndDownloadPack(op,frozen,{source:'new_snapshot'});
-      showFreezeResult({tone:'ok',text:`已创建冻结版本 ${frozen.snapshot_id}（${info}），分析包已下载：${filename}。`});
+      showFreezeResult({tone:'ok',sha256:frozen.content_sha256,text:`已创建冻结版本 ${frozen.snapshot_id}（${info}），分析包已下载：${filename}。`});
     }else{
-      showFreezeResult({tone:'ok',text:`已创建冻结版本 ${frozen.snapshot_id}（${info}）。可在下方列表中下载分析包或冻结数据。`});
+      showFreezeResult({tone:'ok',sha256:frozen.content_sha256,text:`已创建冻结版本 ${frozen.snapshot_id}（${info}）。可在下方列表中下载分析包或冻结数据。`});
     }
   }catch(e){
     if(currentContext(op))showFreezeResult({tone:'error',text:`冻结版本 ${frozen.snapshot_id} 已创建（${info}），但分析包生成失败：${registryErrorMessage(e)}。请在下方列表中点该版本的“下载分析包”重试，不会再新增版本。`});
@@ -4067,7 +4093,7 @@ async function runBatchChunks(b){
   _lastImportReport={type:b.type,result:b.result};
   clearImportPreview();
   const details=qs('#importBatchesDetails');
-  await Promise.allSettled([loadExtras(),loadIssueSummary(),details?.open?loadImportBatches():Promise.resolve()]);
+  await Promise.allSettled([loadExtras(),loadIssueSummary(),['baseline','visits'].includes(b.type)?refreshFollowup(b.op):loadOverview(b.op),details?.open?loadImportBatches():Promise.resolve()]);
 }
 function renderBatchResult(b,done){
   const box=qs('#importResult');if(!box)return;
@@ -4126,7 +4152,7 @@ async function confirmUndoBatch(){
     const {data,error}=await sb.rpc('undo_import_batch',{p_project_id:op.project.id,p_batch_id:target.batch_id,p_reason:reason});if(error)throw error;assertContext(op);
     closeUndoForm();
     out.textContent=data?.already_undone?'该批次此前已撤销，本次未重复操作。':`已撤销本批次：删除 ${Number(data?.deleted)||0} 条记录；因导入后已被更正而保留 ${Number(data?.kept_changed)||0} 条${data?.kept_referenced!=null?`；因其他批次引用而保留 ${Number(data.kept_referenced)||0} 条`:''}。`;
-    await Promise.allSettled([loadImportBatches(),loadExtras(),target.kind==='visits'?refreshFollowup(op):Promise.resolve()]);
+    await Promise.allSettled([loadImportBatches(),loadExtras(),loadIssueSummary(),['baseline','visits'].includes(target.kind)?refreshFollowup(op):loadOverview(op)]);
   }catch(e){if(currentContext(op))out.textContent='撤销未完成：'+registryErrorMessage(e);}
   finally{setBusy(btn,false);}
 }

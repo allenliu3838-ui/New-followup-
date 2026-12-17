@@ -8,7 +8,7 @@ export function escapeHtml(value) {
 export const FOLLOWUP_STATES = Object.freeze({
   overdue: { label: '逾期', tone: 'bad', rank: 0 },
   due_soon: { label: '即将到期', tone: 'warn', rank: 1 },
-  no_visit: { label: '尚无随访', tone: 'info', rank: 2 },
+  no_visit: { label: '未到首次随访', tone: 'info', rank: 2 },
   ok: { label: '正常', tone: 'ok', rank: 3 },
   inactive: { label: '已停止随访', tone: 'muted', rank: 4 },
 });
@@ -67,7 +67,7 @@ export function stateBadgeLabel(row) {
 
 export const STATE_FILTERS = Object.freeze([
   ['all', '全部'], ['active', '在访'], ['overdue', '逾期'], ['due_soon', '即将到期'],
-  ['no_visit', '尚无随访'], ['ok', '正常'], ['inactive', '已停止随访'],
+  ['no_visit', '未到首次随访'], ['ok', '正常'], ['inactive', '已停止随访'],
 ]);
 export const CONSENT_FILTERS = Object.freeze([
   ['all', '全部'], ['unconfirmed', '未确认'], ['confirmed', '已同意或豁免'], ['refused', '拒绝或撤回'],
@@ -150,7 +150,11 @@ export function coreCompletenessText(overview) {
   };
 }
 
-/** 账户徽章。试用期内可录入时不写成“只读”；试用到期才标明只读。 */
+/**
+ * 账户徽章。试用期内可录入时不写成“只读”；试用到期才标明只读。
+ * 新注册账号尚无试用到期日：试用从创建首个项目时开始，此时显示“试用未开始”，不写成“已到期”。
+ * notStarted 为真时仍可创建首个项目（数据库在建项时写入 30 天试用期）。
+ */
 export function accountStatusLabel(quota, now = Date.now()) {
   const plan = quota?.plan || 'trial';
   const names = { trial: '试用', pro: 'Pro', institution: '机构版', institutional: '机构版', partner: '合作伙伴' };
@@ -160,10 +164,11 @@ export function accountStatusLabel(quota, now = Date.now()) {
   const flag = quota?.can_write === true || quota?.can_write === 'true';
   const trialOpen = plan === 'trial' && Number.isFinite(endMs) && endMs > now;
   const writable = flag || trialOpen;
+  const notStarted = plan === 'trial' && !writable && !quota?.trial_expires_at;
   const state = plan === 'trial'
-    ? (writable ? '试用中 · 可录入' : '试用已到期 · 只读')
+    ? (writable ? '试用中 · 可录入' : notStarted ? '试用未开始 · 创建首个项目后开始 30 天' : '试用已到期 · 只读')
     : `${label} · ${writable ? '可录入' : '只读'}`;
-  return { writable, state, end };
+  return { writable, notStarted, state, end };
 }
 
 /** 随访来源。患者经链接提交且尚未由工作人员核对时标为待核对。 */
@@ -260,7 +265,7 @@ export function renderOverviewHtml(o) {
     ['谁该随访', [
       tile({ metric: 'n_overdue', value: formatCount(o.n_overdue), label: '逾期', tone: Number(o.n_overdue) > 0 ? 'bad' : '', filter: 'overdue' }),
       tile({ metric: 'n_due_soon', value: formatCount(o.n_due_soon), label: '14 天内到期', tone: Number(o.n_due_soon) > 0 ? 'warn' : '', filter: 'due_soon' }),
-      tile({ metric: 'n_no_visit', value: formatCount(o.n_no_visit), label: '尚无随访', hint: '未到首次随访日期', filter: 'no_visit' }),
+      tile({ metric: 'n_no_visit', value: formatCount(o.n_no_visit), label: '未到首次随访', hint: '尚无随访记录且未到期；已到期未随访的计入“逾期”或“14 天内到期”', filter: 'no_visit' }),
     ]],
     ['数据质量与知情同意', [
       tile({ metric: 'core_completeness', value: core.percent, label: '核心四项完整率', hint: core.hint }),

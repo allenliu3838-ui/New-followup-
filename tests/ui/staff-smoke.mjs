@@ -56,7 +56,7 @@ const BOARD = [
   boardRow(9, 'inactive', { consent_status: 'withdrawn', last_visit_date: dayOffset(-110), days_since_last_visit: 110, next_due_date: dayOffset(-20) }),
 ];
 const EXPECTED_ORDER = ['P007', 'P001', 'P006', 'P008', 'P002', 'P004', 'P003', 'P005', 'P009'];
-const EXPECTED_BADGES = ['尚无随访·逾期', '逾期', '逾期', '尚无随访·即将到期', '即将到期', '尚无随访', '正常', '已停止随访', '已停止随访'];
+const EXPECTED_BADGES = ['尚无随访·逾期', '逾期', '逾期', '尚无随访·即将到期', '即将到期', '未到首次随访', '正常', '已停止随访', '已停止随访'];
 // 链接行里故意带上明文与摘要：页面绝不能显示它们。
 const SECRET_TEXT = 'PLAINTEXT-LINK-SHOULD-NEVER-RENDER-7f3a';
 const SECRET_HASH = 'c0ffee'.repeat(10) + 'beef';
@@ -212,7 +212,8 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
   function rpc(name, body) {
     switch (name) {
       case 'get_project_access': return access;
-      case 'check_project_quota': return { plan: 'trial', can_write: true, ends_at: tsOffset(60), quota: 3, used: 2 };
+      case 'check_project_quota': return data.quota || { plan: 'trial', can_write: true, ends_at: tsOffset(60), quota: 3, used: 2 };
+      case 'create_project': return '10000000-0000-4000-8000-0000000000d1';
       case 'is_platform_admin': return !!data.admin;
       case 'admin_list_contracts': case 'admin_list_orders': return data.admin ? [] : null;
       case 'get_my_contract': return [];
@@ -470,6 +471,13 @@ async function checkPureHelpers() {
   assert.equal(expiredTrial.state, '试用已到期 · 只读');
   const openDespiteFlag = board.accountStatusLabel({ plan: 'trial', can_write: false, trial_expires_at: '2099-01-01T00:00:00Z' }, Date.parse('2026-01-01T00:00:00Z'));
   assert.equal(openDespiteFlag.state, '试用中 · 可录入', '试用到期日未到时不标成只读');
+  // 新注册、尚未建项目：试用从创建首个项目时开始，不写成“已到期”。
+  const notStarted = board.accountStatusLabel({ plan: 'trial', can_write: false, trial_expires_at: null, quota: 1, used: 0, remaining: 1 });
+  assert.equal(notStarted.state, '试用未开始 · 创建首个项目后开始 30 天');
+  assert.equal(notStarted.notStarted, true);
+  assert.equal(notStarted.writable, false, '未开始不等于可录入：建项后才有 30 天试用');
+  assert.equal(expiredTrial.notStarted, false);
+  assert.equal(board.accountStatusLabel({ plan: 'pro', can_write: false, trial_expires_at: null }).notStarted, false, '付费账户不显示试用未开始');
   assert.equal(board.baselineEditorValue({ baseline_scr: 120, baseline_upcr: 2100, baseline_upcr_raw: 2.1 }, 'baseline_scr'), 120);
   assert.equal(board.baselineEditorValue({ baseline_scr: 120, baseline_upcr: 2100, baseline_upcr_raw: 2.1 }, 'baseline_upcr'), 2.1);
   assert.equal(board.baselineEditorValue({ baseline_upcr: 450 }, 'baseline_upcr'), 450, '没有原始值时预填已保存的 mg/g');
@@ -965,6 +973,8 @@ async function main() {
     assert.equal(mock.rpcCalls('create_registry_export').length, 1, '双击确认也只冻结一次');
     const freezeOut = await text(page.locator('#snapshotOut'));
     assert.ok(freezeOut.startsWith('已创建冻结版本 KS-2026-SYNTHETIC0001（') && freezeOut.includes('基线 3 例、随访 2 条，SHA-256 '), freezeOut);
+    assert.match(freezeOut, /SHA-256 [0-9a-f]{64}）/, '冻结结果显示完整 64 位 SHA-256，不截断');
+    assert.equal(await page.locator('#snapshotOut button', { hasText: '复制 SHA-256' }).count(), 1, '冻结结果旁有复制 SHA-256 按钮');
     assert.equal(await page.getAttribute('#snapshotOut', 'data-tone'), 'ok');
     const snapRow = page.locator('#snapshotsList tr[data-snapshot-code="KS-2026-SYNTHETIC0001"]');
     await snapRow.waitFor();
