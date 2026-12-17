@@ -3,11 +3,11 @@ import { createProjectMembers } from "/lib/project-members.js?v=registry-2026110
 import { qs, qsa, toast, toCsv, downloadText, downloadCsvUtf8Bom, fmtDate, daysLeft, escapeHtml } from "/lib/utils.js?v=registry-20261103-cn-v11";
 import { throttle } from "/lib/rate-limit.js?v=registry-20261103-cn-v11";
 import { validatePassword } from "/lib/password-strength.js?v=registry-20261103-cn-v11";
-import { strictDate, finiteNumber, normalizeUpcr, parseRegistryCsv, readAllRows, readKeysetRows, exportColumns, sha256Text, BASELINE_IMPORT_FIELDS, VISIT_IMPORT_FIELDS, normalizeImportRow, registryErrorMessage, containsPII, assertNoPII, fieldLabel, creatinineUmol, correctionReasonError, CLINICAL_LIMITS, SCR_MGDL_TO_UMOL } from "/lib/registry-data.js?v=registry-20261103-cn-v11";
-import { renderOverviewHtml, renderBoardHtml, renderFilterBar, sortBoardRows, researchToday, formatLocalDateTime, accountStatusLabel, visitSourceLabel, baselineEditorValue } from "/lib/followup-board.js?v=registry-20261103-cn-v11";
-import { createFollowupDialogs, openModal, confirmInPage } from "/lib/followup-dialogs.js?v=registry-20261103-cn-v11";
+import { strictDate, finiteNumber, normalizeUpcr, parseRegistryCsv, readAllRows, readKeysetRows, exportColumns, sha256Text, BASELINE_IMPORT_FIELDS, VISIT_IMPORT_FIELDS, normalizeImportRow, registryErrorMessage, containsPII, assertNoPII, fieldLabel, creatinineUmol, correctionReasonError, CLINICAL_LIMITS, SCR_MGDL_TO_UMOL } from "/lib/registry-data.js?v=registry-20261217-v13fix";
+import { renderOverviewHtml, renderBoardHtml, renderFilterBar, sortBoardRows, researchToday, formatLocalDateTime, accountStatusLabel, visitSourceLabel, baselineEditorValue } from "/lib/followup-board.js?v=registry-20261217-v13fix";
+import { createFollowupDialogs, openModal, confirmInPage } from "/lib/followup-dialogs.js?v=registry-20261217-v13fix";
 import { validateFieldsBatch, fieldsTemplateCsv, fieldsTemplateHelp, fieldsExportCsv, activeFields } from "/lib/project-fields.js?v=registry-20261103-cn-v11";
-import { createProjectFieldsUi } from "/lib/project-fields-ui.js?v=registry-20261103-cn-v11";
+import { createProjectFieldsUi } from "/lib/project-fields-ui.js?v=registry-20261217-v13fix";
 import { BATCH_KINDS, TEMPLATES as BATCH_TEMPLATES, KIND_LABELS, PII_NOTICE, SKIP_MAPPING, CHUNK_SIZE, MAX_FILE_BYTES, MAX_FILE_ROWS, EVIDENCE_SOURCES, IMPORTABLE_EVENTS, DETAIL_REQUIRED_EVENTS, EVENT_DETAIL_HINTS, LOS_EVENTS, BIOPSY_KINDS, IMAGING_MODALITIES, LIVER_CYSTS, MAYO_IMAGE_CLASSES, IMAGING_DIMENSIONS, imagingTkv, oxfordCMatchesCrescents, templateCsv, validateBatch, buildChunks, errorReportCsv, piiHeaderColumns, baseFileName, beijingToday, MASKED_CODE } from "/lib/batch-import.js?v=registry-20261103-cn-v11";
 
 // 影像记录表单：数据库列 → 输入框
@@ -265,7 +265,7 @@ async function attachAssistant13(){
   const root=document.getElementById('assistantPanel'),nav=document.getElementById('assistantNav');
   if(!root||!nav)return;
   try{
-    const {mountAssistant,VISIT_COLUMNS,ISSUE_COLUMNS}=await import('./lib/project-assistant.js?v=13');
+    const {mountAssistant,VISIT_COLUMNS,ISSUE_COLUMNS}=await import('./lib/project-assistant.js?v=registry-20261217-v13fix');
     if(!root.isConnected||document.getElementById('assistantPanel')!==root)return;
     function access(){
       return {project:selectedProject?.id,epoch:sessionEpoch+'-'+projectEpoch,read:!!user&&canProject('can_read'),write:canProject('can_write'),exportable:canProject('can_export')};

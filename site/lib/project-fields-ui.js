@@ -1,7 +1,7 @@
 // 工作台：自定义入组字段的管理（项目负责人）与每位患者的“入组字段”对话框。
 // 权限与项目上下文由 staff.js 注入；数据库 RPC（save_project_field、set_patient_field_values）仍是唯一的权限与校验依据。
 import { escapeHtml } from '/lib/utils.js?v=registry-20261103-cn-v11';
-import { openModal } from '/lib/followup-dialogs.js?v=registry-20261103-cn-v11';
+import { openModal } from '/lib/followup-dialogs.js?v=registry-20261217-v13fix';
 import {
   FIELD_TYPES, YES_NO, MAX_FIELDS, TEXT_MAX, FIELD_PRESETS, sortFields, definitionProblem, parseChoicesText, choicesText,
   fieldRule, inputToValue, storedValue, valueDisplay,
