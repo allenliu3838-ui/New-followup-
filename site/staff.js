@@ -259,6 +259,66 @@ async function refreshAfterMemberChange(changed){
 }
 
 // Optional navigation only. Never let a missing guide prevent the original app from loading.
+// Installed in the original authenticated module, inside the existing workspace lifecycle.
+let qc13=null;
+async function attachAssistant13(){
+  const root=document.getElementById('assistantPanel'),nav=document.getElementById('assistantNav');
+  if(!root||!nav)return;
+  try{
+    const {mountAssistant,VISIT_COLUMNS,ISSUE_COLUMNS}=await import('./lib/project-assistant.js?v=13');
+    if(!root.isConnected||document.getElementById('assistantPanel')!==root)return;
+    function access(){
+      return {project:selectedProject?.id,epoch:sessionEpoch+'-'+projectEpoch,read:!!user&&canProject('can_read'),write:canProject('can_write'),exportable:canProject('can_export')};
+    }
+    function guard(c){
+      assertContext(c);
+      if(!root.isConnected||!access().read)throw Error('access');
+    }
+    async function check(c=captureContext()){
+      guard(c);
+      try{await loadProjectAccess(c);guard(c);return true}
+      catch(e){if(currentContext(c)){projectEpoch++;projectAccess=null;projectMembersController?.clear();clearProjectWorkspace();selectedProject=null;renderProjects();applyProjectAccess();toast('无法确认项目权限，已停止核对，请重新选择项目。')}throw e}
+    }
+    qc13=mountAssistant(root,{
+      mode:'正式项目',access,check,
+      async read(){
+        const c=captureContext();await check(c);
+        const get=(table,select)=>readAllRows(sb,table,c.project.id,()=>guard(c),500,{}, {select});
+        const visits=await get('visits_long',VISIT_COLUMNS);
+        const issues=await get('data_issues',ISSUE_COLUMNS);
+        await check(c);
+        return {visits,issues};
+      },
+      async edit(r,invalidate,stillCurrent){
+        const c=captureContext();guard(c);
+        if(c.project.id!==r.project_id||!requireProjectCapability('can_write'))return;
+        await openRecordEditor('visits_long',r.id,{row:r,stillCurrent,guard:()=>{guard(c);if(!access().write)throw Error('access')},invalidate});
+      },
+      async history(r,stillCurrent){if(r.project_id===selectedProject?.id&&canProject('can_read'))await openVisitHistory(r.patient_code,stillCurrent)},
+      async issues(){if(!canProject('can_read'))return;document.getElementById('issuePanel')?.scrollIntoView({block:'start'});await loadIssues(0)},
+      async download(text,stillCurrent,total){
+        if(!stillCurrent()||!canProject('can_export'))return;
+        const op=captureContext();
+        const log=await sb.rpc('log_project_audit',{p_project_id:op.project.id,p_action:'export_qc_summary',p_snapshot_id:null,p_details:{kind:'qc_summary',rows:total,format:'txt',scope:'counts_only'}});
+        if(log.error){if(stillCurrent())qc13?.invalidate();toast('导出留痕失败，文件未下载。');return}
+        guard(op);if(!stillCurrent()||!canProject('can_export'))return;
+        const url=URL.createObjectURL(new Blob(['\ufeff',text],{type:'text/plain;charset=utf-8'}));
+        const a=document.createElement('a');a.href=url;a.download='科研核对汇总-非冻结.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
+      }
+    });
+    root.hidden=false;nav.hidden=false;
+    const jump=document.getElementById('goAssistant13');if(jump)jump.hidden=false;
+    if(location.hash==='#assistantPanel')root.scrollIntoView({block:'start'});
+  }catch{root.hidden=true;nav.hidden=true}
+}
+function highlight13(){
+  const all=document.querySelectorAll('#workspaceNav .ks-main-link');
+  for(const a of all){if(a.hash===location.hash)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')}
+}
+window.addEventListener('hashchange',highlight13);
+window.addEventListener('pagehide',()=>qc13?.invalidate());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)qc13?.invalidate()});
+
 let researchGuide = null;
 let researchFirstProject = false;
 async function attachResearchGuide() {
@@ -266,7 +326,7 @@ async function attachResearchGuide() {
   const nav = document.getElementById('researchNav');
   if (!panel || !nav) return;
   try {
-    const { mountResearchGuide } = await import('./lib/self-research.js?v=3');
+    const { mountResearchGuide } = await import('./lib/self-research.js?v=13');
     if (!panel.isConnected || panel !== document.getElementById('selfResearch')) return;
     researchGuide = mountResearchGuide(panel.querySelector('#researchSteps'), () => ({
       project: selectedProject?.id || '', read: canProject('can_read'),
@@ -281,7 +341,7 @@ async function attachResearchGuide() {
   }
 }
 function bindAuthGatedEvents() {
-  void attachResearchGuide();
+  void attachResearchGuide();void attachAssistant13();highlight13();
   el.btnCreateProject?.addEventListener("click", createProject);
   el.btnCreatePatient?.addEventListener("click", createPatientBaseline);
   el.patientSearch?.addEventListener("input", ()=>{boardView.search=el.patientSearch.value;boardView.limit=100;renderBoard();});
@@ -361,7 +421,11 @@ function bindAuthGatedEvents() {
     toast("请通过邮件申请注销，当前尚未提交请求。");
   });
 
-  el.labTestCode?.addEventListener("change", updateLabUnits);
+  el.labTestCode?.addEventListener("change", () => {
+    if (el.labQcReason) el.labQcReason.value = "";
+    if (el.labQcReasonCol) el.labQcReasonCol.style.display = "none";
+    updateLabUnits();
+  });
   el.labValue?.addEventListener("input", updateLabStdValue);
   el.labUnit?.addEventListener("change", updateLabStdValue);
 
@@ -430,6 +494,8 @@ function requireProjectCapability(capability){
   toast(!selectedProject?'请先选择项目':!projectAccess?'项目权限尚未加载，请重试':reason&&['can_write','can_manage_tokens'].includes(capability)?registryErrorMessage(reason):'当前项目角色没有此操作权限，请联系项目负责人');return false;
 }
 function applyProjectAccess(){
+  if(el.auditList&&(!canProject('can_read')||(!canManageProject()&&el.auditList.dataset.ownerView==='1')))invalidateAudit('');
+  qc13?.refresh();
   researchGuide?.refresh();
   const groups={can_write:['btnCreatePatient','btnAddVariant','btnAddLab','btnAddMed','btnAddEvent','btnAddBiopsy','btnAddImaging','importFile','btnConfirmImport','btnOpenVisitEntry'],can_manage_project:['btnSaveSettings','btnNewField','btnLoadFieldPreset','btnLoadAdpkdPreset'],can_export:['btnExportBaseline','btnExportVisits','btnExportLabs','btnExportMeds','btnExportVariants','btnExportEvents','btnExportBiopsies','btnExportImaging','btnExportFields','btnPaperPack','btnCreateSnapshot','btnRefreshSnapshots']};
   // data-blocked：按钮因本身状态不可用（如导入预览仍有错误），权限刷新时不重新启用。
@@ -477,7 +543,19 @@ function renderBaselineScrHint(){
   if(!raw){hint.textContent='按化验单单位填写；系统统一按 μmol/L 保存（10–5000 μmol/L）。';return;}
   try{const umol=creatinineUmol(raw,unit,'基线血肌酐');hint.textContent=unit==='mgdl'?`按 1 mg/dL = ${SCR_MGDL_TO_UMOL} μmol/L 换算，将保存为 ${umol} μmol/L。`:`将保存为 ${umol} μmol/L。`;}catch(e){hint.textContent=e.message;}
 }
+function auxiliaryDraft(reset=false){
+  let dirty=false;
+  for(const field of document.querySelectorAll('input[id^="bx"],select[id^="bx"],textarea[id^="bx"],input[id^="img"],select[id^="img"],textarea[id^="img"]')){
+    if(field.type==='checkbox'){dirty=dirty||field.checked!==field.defaultChecked;if(reset)field.checked=field.defaultChecked}
+    else if(field.tagName==='SELECT'){const index=Math.max(0,Array.from(field.options).findIndex(o=>o.defaultSelected));dirty=dirty||field.selectedIndex!==index;if(reset)field.selectedIndex=index}
+    else {dirty=dirty||field.value!==field.defaultValue;if(reset)field.value=field.defaultValue}
+  }
+  if(reset){refreshBiopsyHint();refreshImagingHint()}
+  return dirty;
+}
 function clearProjectWorkspace(){
+  auxiliaryDraft(true);
+  qc13?.reset();const priorName=qs("#currentProjectLabel");if(priorName)priorName.textContent="请先选择或创建项目";
   researchGuide?.reset();
   fieldsUi.clear();if(el.btnExportFields)el.btnExportFields.hidden=true;
   resetBaseline();_importParsed=null;projectCustomLabs=[];patients=[];patientsLoaded=false;projectOverview=null;
@@ -496,14 +574,15 @@ function clearProjectWorkspace(){
   resetImportUi();closeImportHelp();closeUndoForm();_importBatches=[];
   {const box=qs('#importBatchesList');if(box)box.textContent='';const d=qs('#importBatchesDetails');if(d)d.open=false;const u=qs('#importUndoResult');if(u)u.textContent='';}
   ['importPreview','importProgress','snapshotOut'].forEach(k=>{if(el[k]){el[k].style.display='none';if(k!=='importPreview')el[k].textContent='';}});
-  ['issueSummary','snapshotsList','patientsList','variantsPreview','labsPreview','medsPreview','eventsPreview'].forEach(k=>{if(el[k])el[k].textContent='请等待当前项目加载。';});
+  ['issueSummary','snapshotsList','patientsList','variantsPreview','labsPreview','medsPreview','eventsPreview','biopsiesPreview','imagingPreview'].forEach(k=>{if(el[k])el[k].textContent='请等待当前项目加载。';});
   if(el.issueList)el.issueList.textContent='';
-  if(el.auditList)el.auditList.textContent='';
+  invalidateAudit('');
   boardLoad=null;rowRefreshSeq.clear();
   followupDialogs.closeAll();
   document.querySelectorAll('[data-registry-modal]').forEach(n=>n.remove());
 }
 function clearSessionWorkspace(){
+  qc13?.dispose();qc13=null;
   researchGuide = null; researchFirstProject = false;
   sessionEpoch++;projectEpoch++;renderedForUser=null;projects=[];selectedProject=null;patients=[];patientsLoaded=false;clearBoardSelection();projectOverview=null;_importParsed=null;_importBatches=[];_undoTarget=null;_lastImportReport=null;projectCustomLabs=[];labCatalog=[];unitMap={};projectAccess=null;busyButtons.clear();frozenRequests.clear();isPlatformAdmin=false;
   projectMembersController?.clear();projectMembersController=null;
@@ -1220,7 +1299,7 @@ function renderProjects(){
     hint.innerHTML = `
       <div style="font-weight:700;font-size:14px;margin-bottom:6px;">还没有项目</div>
       <div class="muted small" style="margin-bottom:10px;">
-        请在下方“新建项目”中创建研究项目；也可以先加载一个只含模拟数据的演示项目练习录入与导出。
+        如已有项目，请核对登录账号和项目成员权限，无需重新导入。<a href="/registry-workshop.html" target="_blank" rel="noopener noreferrer">先用模拟工作台练习（不占项目名额）</a>。下方载入演示项目会占用一个正式名额。
       </div>
       <button class="btn small" id="btnSeedDemo">加载 IgAN 演示项目（8 位模拟患者）</button>`;
     el.projectsList.appendChild(hint);
@@ -1313,9 +1392,9 @@ async function loadProjectFields(op=captureContext()){
 }
 
 async function selectProject(projectId){
-  if(projectId===selectedProject?.id)return;
+  if(projectId===selectedProject?.id&&projectAccess?.can_read)return;
   if(busyButtons.size)return toast("正在保存或导出，请完成后再切换项目。");
-  if(selectedProject && (_importParsed || ['patCode','varPatientCode','labPatientCode','medPatientCode','evtPatientCode'].some(k=>el[k]?.value)) && !confirm("切换项目将清空未保存录入及导入预览，是否继续？"))return;
+  if(selectedProject && (_importParsed || auxiliaryDraft() || ['patCode','varPatientCode','labPatientCode','medPatientCode','evtPatientCode'].some(k=>el[k]?.value)) && !confirm("切换项目将清空未保存录入及导入预览，是否继续？"))return;
   projectEpoch++;projectAccess=null;projectMembersController?.clear();clearProjectWorkspace();selectedProject=projects.find(p=>p.id===projectId)||null;
   renderProjects();if(!selectedProject)return;
   const c=captureContext();applyProjectAccess();
@@ -1521,6 +1600,7 @@ async function refreshPatientRow(op,code){
 // 概览是全项目汇总：连续保存时只保留一次在途读取，结束后如有新的保存再读一次。
 let overviewLoad=null;
 async function loadOverview(op=captureContext()){
+  qc13?.invalidate();
   if(overviewLoad&&overviewLoad.projectEpoch===op.projectEpoch&&overviewLoad.sessionEpoch===op.sessionEpoch){overviewLoad.again=true;return overviewLoad.promise;}
   const load={projectEpoch:op.projectEpoch,sessionEpoch:op.sessionEpoch,again:false};overviewLoad=load;
   load.promise=(async()=>{
@@ -1544,6 +1624,7 @@ async function loadOverview(op=captureContext()){
 async function refreshFollowup(op=captureContext()){await Promise.all([loadBoard(op),loadOverview(op)]);}
 
 function onFollowupSaved(kind,{patientCode}={}){
+  qc13?.invalidate();
   if(!selectedProject)return;
   const op=captureContext(),jobs=[loadOverview(op),patientCode?refreshPatientRow(op,patientCode):loadBoard(op)];
   if(kind==='visit')jobs.push(loadIssueSummary(), loadIssues(issuePage));
@@ -1964,7 +2045,7 @@ async function addVariant(){
   }
 }
 
-async function addQualitativeLab(op, patient_code, lab_test_code){
+async function addQualitativeLab(op, patient_code, lab_test_code, reason){
   const lab_date = el.labDate?.value || "";
   if (!lab_date) return toast("请填写化验日期");
   const today = researchToday();
@@ -1977,11 +2058,13 @@ async function addQualitativeLab(op, patient_code, lab_test_code){
   btn.dataset.label = "添加化验记录";
   setBusy(btn, true);
   try{
-    const { error } = await sb.from("labs_long").insert({ project_id: op.project.id, patient_code, lab_date, lab_test_code, result_text });
+    const { error } = await sb.from("labs_long").insert({ project_id: op.project.id, patient_code, lab_date, lab_test_code, result_text, qc_reason: reason });
     if (error) throw error;
     assertContext(op);
     toast(`已添加化验：${labCatalog.find(c=>c.code===lab_test_code)?.name_cn||lab_test_code} ${result_text}`);
     if (qs("#labResultText")) qs("#labResultText").value = "";
+    if (el.labQcReason) el.labQcReason.value = "";
+    if (el.labQcReasonCol) el.labQcReasonCol.style.display = "none";
     await loadExtras();
   }catch(e){
     console.error(e);
@@ -1999,7 +2082,12 @@ async function addLab(){
   if (!patient_code) return toast("请填写患者研究编号");
   const lab_test_code = el.labTestCode?.value;
   if (!lab_test_code) return toast("请从下拉列表选择化验项目");
-  if (labIsQualitative(lab_test_code)) return addQualitativeLab(op, patient_code, lab_test_code);
+  const reason = el.labQcReason?.value.trim() || null;
+  if (el.labQcReasonCol && el.labQcReasonCol.style.display !== 'none' && !reason) return toast('请填写留痕原因');
+  if (reason && [...reason].length > 500) return toast('留痕原因最多 500 字');
+  try { assertNoPII(reason || "", "留痕原因"); } catch(e){ return toast(e.message); }
+  const submittedDate = el.labDate?.value || null;
+  if (labIsQualitative(lab_test_code)) return addQualitativeLab(op, patient_code, lab_test_code, reason);
   const rawVal = el.labValue?.value !== "" ? Number(el.labValue?.value) : null;
   if (rawVal === null || isNaN(rawVal)) return toast("请填写化验数值");
 
@@ -2014,8 +2102,6 @@ async function addLab(){
   const unit = isCustom ? customUnit : el.labUnit?.value;
   if (!isCustom && !isProjCustom && !unit) return toast("请选择单位");
 
-  // 前端 PII 检测
-  try { assertNoPII(el.labQcReason?.value || "", "留痕原因"); } catch(e){ return toast(e.message); }
 
   const btn = el.btnAddLab;
   btn.dataset.label = "添加化验记录";
@@ -2036,14 +2122,14 @@ async function addLab(){
       const { error } = await sb.from("labs_long").insert({
         project_id:   op.project.id,
         patient_code: patient_code,
-        lab_date:     el.labDate?.value || null,
+        lab_date:     submittedDate,
         lab_name:     customName,
         lab_value:    String(rawVal),
-        lab_unit:     customUnit
+        lab_unit:     customUnit,
+        qc_reason:    reason
       });
       if (error) throw error;
       assertContext(op);
-    assertContext(op);
       toast(`已添加自定义化验：${customName} ${rawVal} ${customUnit}`);
       if (el.labCustomName) el.labCustomName.value = "";
       if (el.labCustomUnit) el.labCustomUnit.value = "";
@@ -2056,36 +2142,30 @@ async function addLab(){
       const { error } = await sb.from("labs_long").insert({
         project_id:   op.project.id,
         patient_code: patient_code,
-        lab_date:     el.labDate?.value || null,
+        lab_date:     submittedDate,
         lab_name:     cl.name,
         lab_value:    String(rawVal),
-        lab_unit:     cl.unit
+        lab_unit:     cl.unit,
+        qc_reason:    reason
       });
       if (error) throw error;
       assertContext(op);
-    assertContext(op);
       toast(`已添加化验：${cl.name} ${rawVal} ${cl.unit}`);
     } else {
-      const { data, error } = await sb.rpc("upsert_lab_record", {
+      const { data, error } = await sb.rpc("insert_registry_lab", {
         p_project_id:    op.project.id,
         p_patient_code:  patient_code,
-        p_lab_date:      el.labDate?.value || null,
+        p_lab_date:      submittedDate,
         p_lab_test_code: lab_test_code,
         p_value_raw:     rawVal,
         p_unit_symbol:   unit,
         p_measured_at:   null,
-        p_lab_id:        null
+        p_lab_id:        null,
+        p_qc_reason:     reason
       });
       if (error) throw error;
       assertContext(op);
-    assertContext(op);
-
-      // If qc_reason was filled, update it on the record
-      const reason = el.labQcReason?.value.trim();
-      if (reason && data) {
-        const result=await sb.from("labs_long").update({ qc_reason: reason }).eq("id", data);
-        if(result.error)throw result.error;assertContext(op);
-      }
+      if (!data) throw Error('未收到新增化验的回执，请核实原始记录后再试。');
 
       const cat = labCatalog.find(c => c.code === lab_test_code);
       toast(`已添加化验记录：${cat?.name_cn || lab_test_code} ${rawVal} ${unit}`);
@@ -2539,9 +2619,44 @@ const ISSUE_RECORD_LABELS={visit:'随访',lab:'化验',baseline:'基线',event:'
 let issuePage=0;
 let issueLoadSeq=0;
 const AUDIT_ACTIONS={export_csv:'导出表格',paper_package:'下载分析包',snapshot_lock:'冻结数据版本',member_add:'添加协作成员',member_remove:'移除协作成员',member_role:'修改成员角色'};
+let auditTicket=0;
+function invalidateAudit(message){
+  auditTicket++;
+  if(el.auditList){el.auditList.textContent=message;delete el.auditList.dataset.ownerView;}
+}
+// Use the actor in the recorded event. A display name can change and is never a historical role.
+async function describeActors(op,ids){
+  const labels=new Map();
+  const distinct=[...new Set(ids.filter(id=>typeof id==='string'&&id.trim()))];
+  let roster=null;
+  if(distinct.length&&currentContext(op)&&canManageProject()&&canProject('can_manage_members')){
+    try{
+      const {data,error}=await sb.rpc('list_project_members',{p_project_id:op.project.id});
+      if(!error&&Array.isArray(data)&&data.some(m=>m.user_id===op.userId&&m.is_owner===true)){
+        roster=new Map(data.map(m=>[m.user_id,String(m.display_name||'').trim()]));
+      }
+    }catch{/* Still identify the recorded actor without substituting an email or the reader. */}
+  }
+  await Promise.all(distinct.map(async id=>{
+    const tag=(await sha256Text('registry/member/v1/'+op.project.id+'/'+id)).slice(0,12).toUpperCase();
+    labels.set(id,tag);
+  }));
+  return id=>{
+    const tag=labels.get(id);
+    if(!tag)return '<span class="muted">未记录</span>';
+    const names=canManageProject()?roster:null;
+    const name=names?.get(id);
+    const label=id===op.userId?(name?name+'（本人）':'本人'):
+      name||(names&&!names.has(id)?'历史成员':names?'项目成员':'成员');
+    return '<span style="display:inline-grid;gap:3px;min-width:112px;overflow-wrap:anywhere">'+escapeHtml(label)+
+      '<small class="muted" style="font-variant-numeric:tabular-nums">#'+tag+'</small></span>';
+  };
+}
+
 async function loadAudit(){
   if(!selectedProject||!el.auditList)return;
-  if(!canProject('can_read')&&!projectAccess){el.auditList.textContent='请先选择项目。';return;}
+  if(!canProject('can_read')){invalidateAudit('请先选择有权查看的项目。');return;}
+  const ticket=++auditTicket;
   const op=captureContext();
   el.auditList.textContent='正在读取修改记录…';
   try{
@@ -2552,12 +2667,16 @@ async function loadAudit(){
     if(!currentContext(op))return;
     if(ops.error)throw ops.error;
     if(fields.error)throw fields.error;
-    const opRows=(ops.data||[]).map(r=>`<tr><td>${escapeHtml(formatLocalDateTime(r.created_at))}</td><td>操作</td><td>${escapeHtml(AUDIT_ACTIONS[r.action]||r.action||'')}</td><td>${escapeHtml(r.snapshot_id||'')}</td><td class="muted small">${escapeHtml(r.details?JSON.stringify(r.details).slice(0,180):'')}</td></tr>`);
-    const fieldRows=(fields.data||[]).map(r=>`<tr><td>${escapeHtml(formatLocalDateTime(r.changed_at))}</td><td>${escapeHtml(r.patient_code||'')}</td><td>${escapeHtml(fieldLabel(r.field_name)||r.field_name||'')}</td><td>${escapeHtml(r.old_value??'空')} → ${escapeHtml(r.new_value??'空')}</td><td>${escapeHtml(r.change_reason||'')}</td></tr>`);
-    el.auditList.innerHTML=`<h3 class="fu-h3">操作记录</h3>${opRows.length?`<div style="overflow:auto"><table class="table"><thead><tr><th>时间</th><th>类型</th><th>动作</th><th>快照</th><th>说明</th></tr></thead><tbody>${opRows.join('')}</tbody></table></div>`:'<p class="muted small">暂无操作记录。</p>'}<h3 class="fu-h3">字段修改</h3>${fieldRows.length?`<div style="overflow:auto"><table class="table"><thead><tr><th>时间</th><th>研究编号</th><th>字段</th><th>修改</th><th>原因</th></tr></thead><tbody>${fieldRows.join('')}</tbody></table></div>`:'<p class="muted small">暂无字段修改记录。</p>'}`;
-  }catch(e){if(currentContext(op))el.auditList.textContent='修改记录读取失败：'+registryErrorMessage(e);}
+    const actor=await describeActors(op,[...(ops.data||[]).map(r=>r.actor_uid),...(fields.data||[]).map(r=>r.changed_by)]);
+    if(!currentContext(op)||ticket!==auditTicket||!canProject('can_read'))return;
+    const opRows=(ops.data||[]).map(r=>`<tr><td>${escapeHtml(formatLocalDateTime(r.created_at))}</td><td>${actor(r.actor_uid)}</td><td>${escapeHtml(AUDIT_ACTIONS[r.action]||r.action||'')}</td><td>${escapeHtml(r.snapshot_id||'')}</td><td class="muted small">${escapeHtml(r.details?JSON.stringify(r.details).slice(0,180):'')}</td></tr>`);
+    const fieldRows=(fields.data||[]).map(r=>`<tr><td>${escapeHtml(formatLocalDateTime(r.changed_at))}</td><td>${actor(r.changed_by)}</td><td>${escapeHtml(r.patient_code||'')}</td><td>${escapeHtml(fieldLabel(r.field_name)||r.field_name||'')}</td><td>${escapeHtml(r.old_value??'空')} → ${escapeHtml(r.new_value??'空')}</td><td>${escapeHtml(r.change_reason||'')}</td></tr>`);
+    el.auditList.dataset.ownerView=canManageProject()?'1':'0';
+    el.auditList.innerHTML=`<h3 class="fu-h3">操作记录</h3>${opRows.length?`<div style="overflow:auto"><table class="table"><thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>快照</th><th>说明</th></tr></thead><tbody>${opRows.join('')}</tbody></table></div>`:'<p class="muted small">暂无操作记录。</p>'}<h3 class="fu-h3">字段修改</h3>${fieldRows.length?`<div style="overflow:auto"><table class="table"><thead><tr><th>时间</th><th>更正人</th><th>研究编号</th><th>字段</th><th>修改</th><th>原因</th></tr></thead><tbody>${fieldRows.join('')}</tbody></table></div>`:'<p class="muted small">暂无字段修改记录。</p>'}`;
+  }catch(e){if(currentContext(op)&&ticket===auditTicket)el.auditList.textContent='修改记录读取失败：'+registryErrorMessage(e);}
 }
 async function loadIssueSummary(){
+  qc13?.invalidate();
   if(!selectedProject||!el.issueSummary)return;const op=captureContext();
   const {data,error}=await sb.rpc('get_issue_summary',{p_project_id:op.project.id});if(!currentContext(op))return;
   if(error||!data){el.issueSummary.textContent='质控状态读取失败，请刷新重试；当前不能判断是否存在问题。';return;}
@@ -2572,7 +2691,7 @@ async function recheckVisitQuality(){
     if(error)throw error;
     if(!currentContext(op))return;
     toast(`已检查 ${data?.visits??0} 条随访，未解决的随访质控问题由 ${data?.open_before??0} 条变为 ${data?.open_after??0} 条。`);
-    await Promise.all([loadIssueSummary(),loadIssues(0)]);
+    await Promise.all([loadIssueSummary(),loadIssues(0),loadOverview(op)]);
   }catch(e){if(currentContext(op))toast('重新检查失败：'+registryErrorMessage(e));}
   finally{if(btn)btn.disabled=false;}
 }
@@ -2593,7 +2712,7 @@ async function loadIssues(page=0){
       let id=r.record_id;if(!id&&table==='patients_baseline'){const p=patients.find(p=>p.patient_code===r.patient_code);id=p?.id;}if(!id)return toast('尚无可更正的原始记录，请先按研究编号补录并重新校验。');await openRecordEditor(table,id);
     }));
     qsa('[data-wontfix-id]',el.issueList).forEach(b=>b.addEventListener('click',async()=>{if(!requireProjectCapability('can_write'))return;const reason=prompt('请说明经核对接受此问题的理由。原始数据不会被自动更正：');if(!reason?.trim())return;
-      setBusy(b,true);try{assertContext(op);const {error}=await sb.rpc('close_issue_wont_fix',{p_issue_id:b.dataset.wontfixId,p_resolution:reason.trim()});if(error)throw error;assertContext(op);await Promise.all([loadIssues(issuePage),loadIssueSummary()]);}catch(e){toast('处理失败：'+registryErrorMessage(e));}finally{setBusy(b,false);}
+      setBusy(b,true);try{assertContext(op);const {error}=await sb.rpc('close_issue_wont_fix',{p_issue_id:b.dataset.wontfixId,p_resolution:reason.trim()});if(error)throw error;assertContext(op);await Promise.all([loadIssues(issuePage),loadIssueSummary(),loadOverview(op)]);}catch(e){toast('处理失败：'+registryErrorMessage(e));}finally{setBusy(b,false);}
     }));
   }catch(e){if(currentContext(op))el.issueList.textContent='数据质控问题读取失败：'+registryErrorMessage(e);}
 }
@@ -2617,6 +2736,7 @@ const EDITOR_CHOICES={
 };
 function editorControlHtml(key){
   const label=EDIT_LABELS[key]||fieldLabel(key);
+  if(key==='notes')return '<div><label for="edit_notes">'+escapeHtml(label)+'</label><textarea id="edit_notes" data-field="notes" rows="3" style="width:100%"></textarea></div>';
   const choices=EDITOR_CHOICES[key];
   if(choices)return `<div><label for="edit_${key}">${escapeHtml(label)}</label><select id="edit_${key}" data-field="${key}">${choices.map(([value,text])=>`<option value="${escapeHtml(value)}">${escapeHtml(text)}</option>`).join('')}</select></div>`;
   const kind=key.endsWith('_date')?'date':EDIT_NUMBERS.has(key)?'number':'text';
@@ -2625,10 +2745,10 @@ function editorControlHtml(key){
 const EDIT_NUMBERS=new Set(['birth_year','baseline_scr','baseline_upcr','oxford_m','oxford_e','oxford_s','oxford_t','oxford_c','ln_activity_index','ln_chronicity_index','c3g_crescent_pct','sbp','dbp','scr_umol_l','upcr','height_cm','value_raw']);
 // 更正时的数值范围，与数据库约束一致（数据库仍是最终校验）。血肌酐另按 creatinineUmol 检查并提示单位。
 const EDIT_LIMITS={birth_year:{integer:true,min:1900,max:Number(researchToday().slice(0,4))},oxford_m:{integer:true,min:0,max:1},oxford_e:{integer:true,min:0,max:1},oxford_s:{integer:true,min:0,max:1},oxford_t:{integer:true,min:0,max:2},oxford_c:{integer:true,min:0,max:2},ln_activity_index:{min:0,max:24},ln_chronicity_index:{min:0,max:12},c3g_crescent_pct:{min:0,max:100},sbp:CLINICAL_LIMITS.sbp,dbp:CLINICAL_LIMITS.dbp,upcr:CLINICAL_LIMITS.upcr,height_cm:CLINICAL_LIMITS.height_cm,baseline_upcr:{min:0}};
-async function openVisitHistory(patientCode){
+async function openVisitHistory(patientCode,stillCurrent=null){
   const op=captureContext();
   try{
-    const rows=await readAllRows(sb,'visits_long',op.project.id,()=>assertContext(op),500,{patient_code:patientCode});
+    const rows=await readAllRows(sb,'visits_long',op.project.id,()=>assertContext(op),500,{patient_code:patientCode});if(stillCurrent&&!stillCurrent())return;
     rows.sort((a,b)=>String(b.visit_date).localeCompare(String(a.visit_date)));assertContext(op);
     const overlay=document.createElement('div');overlay.dataset.registryModal='history';overlay.style.cssText='position:fixed;inset:0;background:#102d46aa;z-index:8900;display:grid;place-items:center;padding:16px';
     let page=0;const render=()=>{
@@ -2644,7 +2764,7 @@ async function openVisitHistory(patientCode){
         try{
           assertContext(op);
           const {error}=await sb.rpc('mark_patient_visit_reviewed',{p_project_id:op.project.id,p_visit_id:b.dataset.reviewId});
-          if(error)throw error;
+          if(error)throw error;assertContext(op);qc13?.invalidate();
           const row=rows.find(x=>x.id===b.dataset.reviewId);if(row)row.staff_reviewed_at=new Date().toISOString();
           render();applyProjectAccess();toast('已标为核对。');
         }catch(e){toast('未能标为已核对：'+registryErrorMessage(e));}
@@ -2653,12 +2773,19 @@ async function openVisitHistory(patientCode){
   }catch(e){toast('随访记录读取失败：'+registryErrorMessage(e));}
 }
 
-async function openRecordEditor(table,id){
+async function openRecordEditor(table,id,fromAssistant=null){
   if(!requireProjectCapability('can_write'))return;
   if(!EDIT_FIELDS[table]||!selectedProject)return;const op=captureContext();
   if(busyButtons.size)return toast('请先完成当前保存或导出');
   try{
     const {data:record,error}=await sb.from(table).select('*').eq('project_id',op.project.id).eq('id',id).single();if(error)throw error;assertContext(op);
+    if(fromAssistant){
+      if(!fromAssistant.stillCurrent())return;
+      fromAssistant.guard();
+      if(table!=='visits_long'||Object.keys(fromAssistant.row).some(k=>fromAssistant.row[k]!==record[k])){
+        fromAssistant.invalidate();return toast('原记录已变化，已清除旧核对结果，请重新核对。');
+      }
+    }
     if(table==='labs_long'&&!record.lab_test_code)return toast('此记录使用旧自定义化验格式。请先联系负责人确认目录映射，不能按标准化化验直接覆盖。');
     const overlay=document.createElement('div');overlay.dataset.registryModal='editor';overlay.style.cssText='position:fixed;inset:0;background:#102d46bb;z-index:9000;display:grid;place-items:center;padding:16px';
     const original={...record};
@@ -2670,12 +2797,33 @@ async function openRecordEditor(table,id){
     document.body.appendChild(overlay);
     for(const key of EDIT_FIELDS[table]){const input=qs('#edit_'+key,overlay);if(input)input.value=String(baselineEditorValue(record,key)??'');}
     qs('#editCancel',overlay).addEventListener('click',()=>overlay.remove());
+    function showConflict(message){
+      const node=qs('#editFeedback',overlay);
+      node.style.cssText='background:#fff5e6;border:1px solid #f1d5a4;border-radius:10px;padding:12px;color:#774008;line-height:1.6;margin-top:10px';
+      node.textContent=message+' 重读将放弃本次草稿，请对照新值后再决定是否更正。';
+      const reread=document.createElement('button');
+      reread.type='button';reread.className='btn';reread.id='editReload';reread.textContent='重读这条记录';
+      reread.style.cssText='display:block;margin-top:8px;min-height:42px';
+      reread.addEventListener('click',()=>{
+        if(!currentContext(op)||!overlay.isConnected)return;
+        overlay.remove();
+        void openRecordEditor(table,id);
+      });
+      node.append(reread);reread.focus();
+    }
     qs('#editSave',overlay).addEventListener('click',async()=>{
-      const btn=qs('#editSave',overlay),feedback=qs('#editFeedback',overlay);try{
+      const btn=qs('#editSave',overlay),feedback=qs('#editFeedback',overlay);
+      if(btn.disabled)return;
+      const cancel=qs('#editCancel',overlay);
+      let sent=false,acknowledged=false;
+      try{
+        setBusy(btn,true);feedback.textContent='';
         assertContext(op);const reason=qs('#editReason',overlay).value.trim();
         const reasonProblem=correctionReasonError(reason);if(reasonProblem){qs('#editReason',overlay).focus();throw new Error(reasonProblem);}
         const changes={};
-        qsa('[data-field]',overlay).forEach(input=>{const key=input.dataset.field,value=input.value.trim();if(value===String(original[key]??''))return;
+        qsa('[data-field]',overlay).forEach(input=>{const key=input.dataset.field,raw=input.value;
+          if(raw===String(original[key]??'').replace(/\r\n?/g,'\n'))return;
+          const value=key==='notes'?raw:raw.trim();if(value===String(original[key]??''))return;
           const label=(EDIT_LABELS[key]||key).replace(/\s.*$/,'');
           changes[key]=key.endsWith('_date')?strictDate(value,EDIT_LABELS[key]||key)
             :['scr_umol_l','baseline_scr'].includes(key)?creatinineUmol(value,'umol',label)
@@ -2695,14 +2843,69 @@ async function openRecordEditor(table,id){
         }
         if(!Object.keys(changes).length)throw new Error('没有字段发生变化');
         const summary=Object.entries(changes).filter(([k])=>!['baseline_upcr_raw','baseline_upcr_original_unit'].includes(k)).map(([k,v])=>`${EDIT_LABELS[k]||k}：${record[k]??'空'} → ${v??'空'}`).join('\n');
-        if(!await confirmInPage('请核对本次变更：\n'+summary+'\n\n确认保存？',{title:'核对变更',confirmLabel:'保存更正'}))return;
-        setBusy(btn,true);feedback.textContent='正在保存并重新校验…';const {data,error}=await sb.rpc('correct_registry_record',{p_project_id:op.project.id,p_table:table,p_record_id:id,p_changes:changes,p_reason:reason});
-        if(error)throw error;assertContext(op);if(!data?.record)throw new Error('服务器未返回更正记录');overlay.remove();toast('更正已保存并留痕，请查看重新校验后的数据质控状态');
-        // 更正只影响这位患者：只重新读取该患者的看板行和项目概览。
+        if(!await confirmInPage('请核对本次变更：\n'+summary+'\n更正原因：'+reason+'\n\n确认保存？',{title:'核对变更',confirmLabel:'保存更正'}))return;
+        // Same-browser lock improves feedback. The RPC decides under the row lock.
+        async function commitCorrection(){
+          assertContext(op);
+          if(!overlay.isConnected)return false;
+          try{await loadProjectAccess(op)}
+          catch(e){
+            if(currentContext(op)){
+              projectEpoch++;projectAccess=null;projectMembersController?.clear();clearProjectWorkspace();
+              selectedProject=null;renderProjects();applyProjectAccess();toast('无法确认权限，已停止保存。');
+            }
+            throw e;
+          }
+          assertContext(op);
+          if(!canProject('can_write')){btn.dataset.blocked='1';throw Error('当前角色无法更正。')}
+          const {data:fresh,error:readError}=await sb.from(table).select('*').eq('project_id',op.project.id).eq('id',id).single();
+          assertContext(op);
+          if(!overlay.isConnected)return false;
+          if(!canProject('can_write')){btn.dataset.blocked='1';throw Error('当前角色无法更正。')}
+          const fields=['id','project_id','patient_code','updated_at',...EDIT_FIELDS[table]];
+          if(table==='patients_baseline')fields.push('baseline_upcr_unit','baseline_upcr_original_unit','baseline_upcr_raw');
+          if(readError||!fresh||fresh.id!==id||fresh.project_id!==op.project.id||fields.some(k=>record[k]!==fresh[k])){
+            btn.dataset.blocked='1';qc13?.invalidate();
+            showConflict('未保存：原记录已变化或无法核实。');return false;
+          }
+          if(!record.updated_at){
+            btn.dataset.blocked='1';qc13?.invalidate();
+            feedback.textContent='未保存：缺少记录版本，请重新读取并核对。';return false;
+          }
+          feedback.textContent='正在保存并重新校验…';
+          sent=true;
+          const {data,error}=await sb.rpc('correct_registry_record',{p_project_id:op.project.id,p_table:table,p_record_id:id,p_changes:{expected_updated_at:record.updated_at,changes},p_reason:reason});
+          assertContext(op);
+          if(error&&['stale_registry_record','record_version_required'].includes(error.message)){
+            sent=false;btn.dataset.blocked='1';qc13?.invalidate();
+            if(error.message==='stale_registry_record')showConflict('未保存：其他成员或页面已修改记录。');
+            else feedback.textContent='未保存：记录版本不完整，请刷新工作台后重新核对。';
+            return false;
+          }
+          if(error||!data?.record||data.record.id!==id||data.record.project_id!==op.project.id)throw Error('更正回执待核实');
+          acknowledged=true;return true;
+        }
+        cancel.disabled=true;
+        const done=navigator.locks?.request
+          ?await navigator.locks.request('ks-registry-correction-v13',{mode:'exclusive',ifAvailable:true},lock=>{
+            if(!lock){feedback.textContent='未保存：另一个页面正在更正，请稍后重新核对。';return false}
+            return commitCorrection();
+          }):await commitCorrection();
+        if(!done)return;
+        assertContext(op);qc13?.invalidate();overlay.remove();
+        invalidateAudit('本项目已有更正，请重新查看修改记录。');
+        toast('更正已保存并留痕，请查看重新校验后的数据质控状态');
         await Promise.all([refreshPatientRow(op,record.patient_code),loadOverview(op),loadExtras(),loadIssueSummary(),loadIssues()]);
-      }catch(e){feedback.textContent='未保存：'+registryErrorMessage(e);}finally{setBusy(btn,false);}
+      }catch(e){
+        if(!currentContext(op))return;
+        if(acknowledged){toast('更正已保存，列表刷新未完成，请重新读取。');return}
+        if(sent){
+          btn.dataset.blocked='1';qc13?.invalidate();
+          feedback.textContent='保存结果待核实。请先关闭并重新读取原记录，核对修改留痕，勿重复提交。';
+        }else feedback.textContent='未保存：'+registryErrorMessage(e);
+      }finally{cancel.disabled=false;setBusy(btn,false);}
     });
-  }catch(e){toast('无法打开记录：'+registryErrorMessage(e));}
+  }catch(e){if(fromAssistant?.stillCurrent())fromAssistant.invalidate();if(currentContext(op))toast('无法打开记录：'+registryErrorMessage(e));}
 }
 
 // 用一个冻结数据版本生成分析包 ZIP 并下载（新建版本后，或从列表重新下载已有版本）。失败时不提供不完整文件。
@@ -3614,6 +3817,7 @@ function toggleImportHelp(){
 }
 /** 清除预览（保留结果页）。 */
 function clearImportPreview(){
+  importEpoch++;
   if(el.importPreview)el.importPreview.style.display='none';
   if(el.importFile)el.importFile.value='';
   _importParsed=null;
@@ -3637,7 +3841,33 @@ function syncImportType(){
   const units=qs('#importUnitsConfirmRow');if(units)units.style.display=batch?'none':'flex';
   closeImportHelp();resetImportUi();
 }
+let importEpoch=0;
+async function versionsAtPreview(op,results){
+  const wanted=new Set(results.map(x=>x.data.patient_code));
+  if(wanted.size!==results.length)throw Error('同批基线中研究编号重复，请逐条核实后再预览。');
+  const versions=new Map();
+  // Short groups also bound the length of the encoded query string.
+  const codes=[...wanted];
+  for(let i=0;i<codes.length;i+=30){
+    assertContext(op);
+    const {data,error}=await sb.from('patients_baseline').select('patient_code,updated_at')
+      .eq('project_id',op.project.id).in('patient_code',codes.slice(i,i+30));
+    assertContext(op);
+    if(error||!Array.isArray(data))throw Error('无法核对既有基线，请重新预览。');
+    for(const row of data){
+      if(!wanted.has(row.patient_code)||versions.has(row.patient_code)||!row.updated_at)throw Error('基线版本不完整，请重新核对。');
+      versions.set(row.patient_code,row.updated_at);
+    }
+  }
+  return versions;
+}
+function versionedImportRows(batch){
+  return batch.results.map(({data})=>batch.type==='baseline'&&batch.versions.has(data.patient_code)?
+    {...data,expected_updated_at:batch.versions.get(data.patient_code)}:data);
+}
+
 async function handleImportFile(evt){
+  const request=++importEpoch;
   if(!requireProjectCapability('can_write'))return;
   if(isBatchKind(el.importType.value))return handleBatchFile(evt.target.files?.[0]);
   _importParsed=null;el.importPreview.style.display='none';
@@ -3646,14 +3876,20 @@ async function handleImportFile(evt){
   if(file.size>2*1024*1024)return toast('单次 CSV 不超过2MB、500行，请分为明确的导入批次。');
   try{
     const {headers,data,lines}=parseRegistryCsv(await file.text());assertContext(op);
+    if(request!==importEpoch||type!==el.importType.value)return;
+    if(headers.some(h=>h.trim().toLowerCase()==='expected_updated_at'))throw Error('版本由预览自动读取，不能从表格导入。');
     const piiColumns=piiHeaderColumns(headers);
     if(piiColumns.length)throw new Error(`表头含疑似个人信息列（${piiColumns.join('、')}），整份文件已拒绝。${PII_NOTICE}`);
     if(data.length>500)throw new Error('单次最多500行，防止浏览器中断；请分批准备文件');
     const unit=qs('#importBaselineUnit')?.value||'';
     const results=data.map((row,i)=>{try{assertNoPII(row.patient_code,'研究编号');if(row.notes)assertNoPII(row.notes,'备注');return {row:lines[i],ok:true,data:normalizeImportRow(type,row,unit)};}catch(e){return {row:lines[i],ok:false,error:e.message,data:row};}});
     const errors=results.filter(r=>!r.ok);
-    _importParsed={op,type,results,batchId:crypto.randomUUID(),filename:file.name};
+    const versions=type==='baseline'&&!errors.length?await versionsAtPreview(op,results):new Map();
+    if(request!==importEpoch||type!==el.importType.value)return;
+    assertContext(op);
+    _importParsed={op,type,results,versions,batchId:crypto.randomUUID(),filename:file.name};
     el.importSummary.textContent=`目标：${op.project.name} / ${op.project.center_code}。${results.length} 行，${errors.length} 行需修正。整批成功或整批拒绝；基线未提供/空白字段保持原值。以下显示前20行及所有错误。`;
+    if(versions.size)el.importSummary.textContent+=' 已锁定 '+versions.size+' 条既有基线的版本。预览后如有改动，整批停止，请重新核对。';
     const preview=[...results.slice(0,20),...errors.filter(r=>r.row>results[19]?.row)];const cols=[...new Set(preview.flatMap(r=>Object.keys(r.data)))];
     el.importTable.innerHTML=`${errors.length?`<div class="warnbox">${errors.map(r=>`第${r.row}行：${escapeHtml(r.error)}`).join('<br>')}</div>`:''}<div style="overflow:auto"><table class="table"><thead><tr><th>行号</th>${cols.map(c=>`<th title="${escapeHtml(c)}">${escapeHtml(fieldLabel(c))}</th>`).join('')}</tr></thead><tbody>${preview.map(r=>`<tr><td>${r.row}${r.ok?'':' ✗'}</td>${cols.map(c=>`<td>${escapeHtml(r.data[c]??'')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
     el.btnConfirmImport.dataset.blocked=errors.length?'1':'';el.btnConfirmImport.disabled=!!errors.length||!canProject('can_write');el.importPreview.style.display='block';el.importProgress.style.display='none';
@@ -3758,11 +3994,22 @@ async function confirmImport(){
     assertContext(batch.op);if(batch.results.some(r=>!r.ok))throw new Error('请先修正全部错误');
     if(!qs('#importUnitsConfirm')?.checked)throw new Error('请先确认肌酐与随访UPCR单位');
     if(!await confirmInPage(`将 ${batch.results.length} 行提交到「${batch.op.project.name}」？基线只更新本次非空字段，服务器将整批校验并去重。`))return;
+    if(batch!==_importParsed)return;
+    assertContext(batch.op);
     setBusy(btn,true);el.importProgress.style.display='block';el.importProgress.textContent='正在事务提交，请保留页面；若断线可用同一预览重试。';
-    const {data,error}=await sb.rpc('import_registry_rows',{p_project_id:batch.op.project.id,p_kind:batch.type,p_rows:batch.results.map(r=>r.data),p_batch_id:batch.batchId});
+    const {data,error}=await sb.rpc('import_registry_rows',{p_project_id:batch.op.project.id,p_kind:batch.type,p_rows:versionedImportRows(batch),p_batch_id:batch.batchId});
+    if(error&&/stale_registry_record|record_version_required/.test(error.message||'')){
+      if(currentContext(batch.op)&&_importParsed===batch){
+        clearImportPreview();qc13?.invalidate();
+        el.importProgress.style.display='block';
+        el.importProgress.textContent='未导入：原基线已变化或版本不完整。本批没有写入，请先核对最新记录，再重新选择文件。';
+        toast('基线已变化，请重新预览');
+      }
+      return;
+    }
     if(error)throw error;assertContext(batch.op);if(!data||data.total!==batch.results.length)throw new Error('服务器返回数量不一致，请保留批次并联系管理员核对');
     el.importProgress.textContent=`导入成功：新增 ${data.inserted}，更新 ${data.updated}，去重跳过 ${data.skipped}；批次 ${batch.batchId}`;
-    toast('整批导入已完成');_importParsed=null;el.importFile.value='';el.importPreview.style.display='none';
+    qc13?.invalidate();invalidateAudit('已导入，请重新查看修改记录。');toast('整批导入已完成');_importParsed=null;el.importFile.value='';el.importPreview.style.display='none';
     await Promise.all([refreshFollowup(batch.op),loadExtras(),loadIssueSummary()]);
     if(qs('#importBatchesDetails')?.open)loadImportBatches();
   }catch(e){const rowLine=n=>batch?.results?.[n-1]?.row??null;if(batch&&currentContext(batch.op)){el.importProgress.style.display='block';el.importProgress.textContent=`未确认完成：${registryErrorMessage(e,{rowLine})} 批次 ${batch.batchId} 已保留，可修复后用同一预览重试；不要改用新批次重复提交。`;}toast('导入未完成：'+registryErrorMessage(e,{rowLine}));}

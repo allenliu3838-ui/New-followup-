@@ -50,10 +50,10 @@ export function mountResearchGuide(root,readAccess,columns,readOverview=()=>null
     const actions=[
       button('prepare','预填建项表单',true,true)+button('projects','选择已有项目'),
       button('base','登记基线',w,true)+button('visit','打开随访表单',w)+button('import','批量导入',w)+button('csv','下载随访空表',w)+button('board','随访看板',s.ready),
-      button('check','查看质控问题',s.ready,true)+button('board','回看随访记录',s.ready),
+      button('assistant','科研智能助手',s.ready,true)+button('check','查看质控问题',s.ready)+button('board','回看随访记录',s.ready),
       button('export','前往冻结与导出',x,true)+button('check','回看质控问题',s.ready)
     ];
-    root.innerHTML=`<div class="rg-top"><strong>自助科研</strong><span>${status}</span><a href="/registry-practice.html#start" target="_blank" rel="noopener noreferrer">用模拟数据练习 ↗</a></div>
+    root.innerHTML=`<div class="rg-top"><strong>自助科研</strong><span>${status}</span><a href="/registry-workshop.html" target="_blank" rel="noopener noreferrer">用模拟数据练习 ↗</a></div>
     <div class="rg-tabs" role="group" aria-label="科研步骤">${['建立项目','登记数据','检查问题','冻结导出'].map((v,i)=>`<button type="button" data-step="${i}" aria-current="${step===i?'step':'false'}"><i>0${i+1}</i>${v}</button>`).join('')}</div>
     <div class="rg-body"><h3 tabindex="-1">${info[step][0]}</h3><p>${info[step][1]}</p>
     ${step===0?`<label>研究方向 <select data-plan>${Object.entries(plans).map(([k,v])=>`<option value="${k}" ${choice===k?'selected':''}>${v}</option>`).join('')}</select></label>`:''}
@@ -95,7 +95,7 @@ export function mountResearchGuide(root,readAccess,columns,readOverview=()=>null
       const url=URL.createObjectURL(new Blob(['\ufeff'+columns.join(',')+'\r\n'],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');
       a.href=url;a.download='visits_blank.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);return msg('已生成仅含表头的随访空表。导入时请选择随访类型。');
     }
-    const target={projects:'projectSection',base:'patCode',visit:'btnOpenVisitEntry',import:'importSection',board:'boardSection',check:'issuePanel',export:'exportSection'}[k];
+    const target={assistant:'assistantPanel',projects:'projectSection',base:'patCode',visit:'btnOpenVisitEntry',import:'importSection',board:'boardSection',check:'issuePanel',export:'exportSection'}[k];
     if(target)go(target);
   });
   function refresh(){const s=state(),signature=JSON.stringify(s);if(prev!==signature){if(s.ready&&(!prev||!JSON.parse(prev).ready))step=1;prev=signature;draw()}}

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline';img-src data:;object-src 'none';frame-src 'none';base-uri 'none';form-action 'none'">
+<meta name="robots" content="noindex,nofollow"><title>肾域·科研｜模拟工作台</title>
+<style>.qa-root,.ks13{--ink:#123453;--soft:#526c80;--cyan:#007666;--line:#dce6ed;--navy:#102e49;--mist:#f3f8fa;color:var(--ink);font:15px/1.62 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.qa-root{background:#fff;border-radius:18px;padding:clamp(14px,2.5vw,30px);border:1px solid var(--line);box-shadow:0 6px 25px #19345406;scroll-margin-top:142px}
+.qa-root *,.ks13 *{box-sizing:border-box}.qa-root h2,.qa-root h3,.ks13 h2,.ks13 h3{color:var(--ink);margin:0;font-weight:680;line-height:1.4}.qa-root h2,.ks13 h2{font-size:clamp(21px,2.5vw,26px)}.qa-root h3,.ks13 h3{font-size:17px}
+.qa-root small,.qa-root .qa-sub,.ks13 small{color:var(--soft);line-height:1.55;font-size:13px}
+.qa-root .qa-sub{margin:8px 0 15px}.qa-root .qa-kicker,.ks13 .qa-kicker{color:var(--cyan);font-size:12px;letter-spacing:.07em;font-weight:650;margin-bottom:4px}
+.qa-head,.qa-acts,.qa-bottom,.qa-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.qa-head,.qa-bottom{justify-content:space-between}.qa-bottom{margin-top:12px}
+.qa-root .qa-btn,.ks13 .qa-btn{border-radius:10px;padding:9px 16px;font-family:inherit;font-size:14px;font-weight:600;line-height:1.5;min-height:42px;cursor:pointer;background:white;color:var(--ink);border:1px solid #c9d8e2;box-shadow:none;white-space:normal}
+.qa-root button:hover,.ks13 .qa-btn:hover{color:#006457;background:#f0faf8;border-color:#accec9}
+.qa-root .main,.ks13 .qa-btn.main{color:white;background:var(--cyan);border-color:var(--cyan)}
+.qa-root .main:hover,.ks13 .qa-btn.main:hover{color:white;background:#005d52}
+.qa-root .link,.ks13 .qa-btn.link{color:#006e64;border-color:transparent;background:transparent;padding:6px 8px}
+.qa-root .qa-btn:disabled,.ks13 .qa-btn:disabled{opacity:.45;cursor:default}
+.qa-root :focus-visible,.ks13 :focus-visible{outline:3px solid #008e80;outline-offset:3px}
+.qa-notice,.qa-empty,.qa-note{border-radius:12px;background:#eef8f6;color:#1f594f;padding:16px 18px;margin:15px 0}.qa-empty{text-align:center;background:var(--mist);color:var(--soft)}
+.qa-metrics,.qa-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.qa-tile{border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;align-content:start;gap:3px}
+.qa-tile span{font-size:14px}.qa-tile b{font-size:clamp(23px,3vw,30px);letter-spacing:-.03em;line-height:1.4}.qa-tile i{font-style:normal;font-size:14px;font-weight:500}.qa-tile.green{color:#00685b;background:#edf9f6;border-color:#cdece4}.qa-tile.amber{color:#8b510a;background:#fff8eb;border-color:#f2e3c6}
+.qa-compare{display:grid;grid-template-columns:1.65fr 1fr;align-items:center;gap:18px;border-radius:14px;background:#f5f8fc;padding:20px}
+.qa-report{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f8fc;border-radius:12px;padding:18px;margin:8px 0 0;font:inherit;line-height:1.8;color:var(--ink)}.qa-peer{background:white;padding:12px;border-radius:12px}.qa-peer>small{display:block;margin:5px 0 10px}.qa-peer .qa-line{grid-template-columns:minmax(90px,1fr) 3fr max-content}
+.qa-compare aside{border-left:1px solid #ccdae4;padding-left:20px;font-size:14px}.qa-compare aside b{color:#007365;font-size:19px}
+.qa-gauge{display:grid;align-items:center;grid-template-columns:114px 1fr 82px;gap:10px;margin-top:10px;font-size:13px}
+.qa-gauge div{border-radius:10px;background:#e1eaf0;overflow:hidden}.qa-gauge i{display:block;height:9px;border-radius:10px;background:#159586}.qa-gauge+.qa-gauge i{background:#4282b5}.qa-gauge b{text-align:right}
+.qa-root .qa-info{font-size:13px;color:var(--soft);margin:9px 0 16px}.qa-root .qa-info summary{font-size:13px;color:var(--ink);padding:5px 0;cursor:pointer}
+.qa-toolbar{gap:7px;padding:2px 0 14px}.qa-root .tab{padding:7px 12px;border-radius:20px;font-weight:500;font-size:13px;min-height:38px}.qa-root .tab[aria-pressed=true]{background:#143c5e;color:white;border-color:#143c5e}
+.qa-line{display:grid;grid-template-columns:minmax(108px,1fr) 3fr max-content;gap:15px;align-items:center;border-top:1px solid var(--line);padding:12px 6px;font-size:14px}
+.qa-line small,.qa-values small,.qa-values b{display:block}.qa-values>div{padding:10px;background:white;border-radius:10px}.qa-values b{font-size:20px}
+.qa-detail{scroll-margin-top:135px;padding:18px;background:#f2f8fc;border:1px solid #c4dde7;border-radius:14px;margin:2px 0 20px;outline:none}.qa-detail p{font-size:14px;color:#865117}.qa-note{background:white;font-size:14px}
+#workspaceNav.ks-nav13,.ks-nav13{background:#102e49;display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:8px;border-radius:14px;margin:0 0 18px;font-family:inherit;line-height:1.5}
+#workspaceNav.ks-nav13 .ks-main-link,.ks-nav13 .ks-main-link{flex:1 1 11%;padding:10px 3px;text-align:center;border:0;color:#ecf4ff;background:none;cursor:pointer;font:600 14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;text-decoration:none;min-height:42px;border-radius:9px;white-space:nowrap}
+#workspaceNav.ks-nav13 .ks-main-link:hover,.ks-nav13 .ks-main-link:hover{background:#214869}
+#workspaceNav.ks-nav13 .ks-main-link[aria-current],.ks-nav13 .ks-main-link[aria-current]{background:white;color:#13416a}
+#workspaceNav.ks-nav13 .ks-main-link[href="#assistantPanel"]:not([aria-current]),.ks-main-link.qa-highlight:not([aria-current]){color:#90efdc}
+#workspaceNav.ks-nav13 .ks-extra{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:2px;flex:1 0 100%;border-top:1px solid #ffffff24;padding-top:5px}
+#workspaceNav.ks-nav13 .ks-extra a{font-size:13px}
+#workspaceNav.ks-nav13 strong{white-space:normal;overflow-wrap:anywhere;flex:1 0 100%;font-weight:550;color:#d2ecef;padding:4px 9px}
+#workspaceNav.ks-nav13 strong em{display:inline-block;font-size:12px;font-style:normal;color:#90efdc;margin-right:10px}
+#appCard .ks-nav13~[id]{scroll-margin-top:195px}
+@media(min-width:1000px){
+#workspaceNav.ks-nav13{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 10px;gap:2px 4px;margin-bottom:9px}
+#workspaceNav.ks-nav13 strong{grid-column:1/4;grid-row:1;padding:2px 8px;margin:0}
+#workspaceNav.ks-nav13 .ks-extra{grid-column:4/7;grid-row:1;justify-content:flex-end;gap:0;border:0;padding:0}
+#workspaceNav.ks-nav13 .ks-extra a{padding:5px 6px}
+#workspaceNav.ks-nav13 .ks-main-link{min-height:38px;padding:8px 3px}
+#appCard #overviewSection,#appCard #boardSection{margin-top:10px;padding-top:9px}
+#appCard #projectSection .ws-folds{margin-top:6px}
+#appCard #projectSection .ws-fold:not([open]){padding:7px 12px}
+#appCard #projectSection #projectAccessStatus{margin-top:5px}
+#appCard #projectOverview .fu-overview-note{margin-top:6px}
+}
+@media(max-width:850px){
+#workspaceNav.ks-nav13,.ks-nav13{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;position:static;padding:6px}
+#workspaceNav.ks-nav13 strong,#workspaceNav.ks-nav13 .ks-extra{grid-column:1/-1}
+#workspaceNav.ks-nav13 .ks-main-link,.ks-nav13 .ks-main-link{font-size:13px;min-height:40px;white-space:normal}
+#appCard .ks-nav13~[id],.qa-detail,.qa-root{scroll-margin-top:12px}
+.qa-compare{grid-template-columns:1fr;gap:12px;padding:14px}.qa-compare aside{border:0;border-top:1px solid var(--line);padding:7px 0 0}
+.qa-metrics,.qa-values{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.qa-tile{padding:12px}.qa-root .qa-btn{font-size:13px}.qa-gauge{grid-template-columns:101px 1fr 60px;gap:6px;font-size:12px}
+}
+@media(max-width:550px){
+.qa-root .qa-sub{font-size:12px}.qa-line,.qa-peer .qa-line{grid-template-columns:1fr max-content;gap:4px;padding:12px 0}.qa-line>div:nth-child(2){grid-column:1/-1;grid-row:2}.qa-line small{display:inline-block;margin-left:8px}.qa-tile small{font-size:12px}.qa-detail{padding:12px}.qa-root .qa-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:6px}.qa-root .tab{padding:6px 4px}.qa-root .qa-btn{min-height:42px}.qa-tile span{font-size:13px}.qa-gauge{grid-template-columns:auto 1fr auto}
+}
+
+*{box-sizing:border-box}html{background:#f2f6fa;scroll-padding-top:14px}body{margin:0}.ks13{background:radial-gradient(ellipse at top right,#dcebef80,transparent 460px),#f3f7fa;min-height:100vh}
+.ks13 button,.ks13 select{font:inherit;cursor:pointer}.ks13 .wrap{max-width:1180px;margin:auto;width:93%}
+.ks13 [hidden]{display:none!important}.ks13 h1,.ks13 h2,.ks13 p,.ks13 h3{margin:0}.ks13 h1{font-size:clamp(23px,3vw,32px);line-height:1.35;letter-spacing:-.04em}
+.ks13 .mast{background:#fff;border-bottom:1px solid #dae6ed}.ks13 .brand,.ks13 .flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ks13 .spread{justify-content:space-between}.ks13 .mast .wrap{min-height:82px;padding:14px 0}
+.ks13 .brand{border:0;background:none;color:var(--ink);padding:0;text-align:left;font-size:20px;line-height:1.3;font-weight:750;letter-spacing:.02em}
+.ks13 .brand small{display:block;font-size:11px;letter-spacing:.01em;font-weight:500}.ks13 .brand svg{width:47px;height:47px}
+.ks13 .pill{display:inline-flex;gap:8px;align-items:center;font-size:13px;font-weight:650;border-radius:20px;color:#076657;background:#def5ee;padding:6px 12px}
+.ks13 .pill:before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;border-radius:20px}.ks13 .pill.formal{background:#eaf0ff;color:#2453a0}
+.ks13 .wrap .flag{display:inline-block;letter-spacing:.14em;color:#09756b;font-weight:600;font-size:12px}
+.ks13 .hero{border-radius:23px;overflow:hidden;display:grid;grid-template-columns:1.2fr 1fr;background:#051a31;position:relative;margin-top:30px;color:white;align-items:center;box-shadow:0 16px 40px #06243f12}
+.ks13 .hero .text{z-index:1;padding:clamp(25px,4vw,55px)}.ks13 .hero .art{position:absolute;inset:0 0 0 44%;background:linear-gradient(90deg,#051a31,transparent 43%),url("") center / cover no-repeat;opacity:.92}
+.ks13 .hero p{color:#d4e1ee;margin:18px 0 25px;max-width:450px}.ks13 .hero span.flag{color:#89e6d8}.ks13 .hero h1{font-size:clamp(30px,4vw,46px);margin-top:13px}.ks13 .hero h1 span{color:#91f2e0}.ks13 .hero .qa-btn{padding:12px 18px}.ks13 .hero .main{background:#93ecd9;color:#073744;border-color:transparent}.ks13 .hero .outline{background:#113251;color:white;border:1px solid #7f9bb5}
+.ks13 .hero button:hover{filter:brightness(1.09)}.ks13 .hero small{display:block;color:#c2d6e4;font-size:12px;margin-top:15px}
+.ks13 .section{padding:28px 0 18px}.ks13 .triptych{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.ks13 .paper{background:#fff;border-radius:17px;padding:24px;border:1px solid var(--line);box-shadow:0 5px 20px #0d345304}
+.ks13 .paper>p,.ks13 .caption{color:var(--soft);font-size:14px;line-height:1.75;margin-top:8px}.ks13 .num{display:inline-grid;place-items:center;width:38px;height:38px;background:#edf6f7;color:#00796a;font-weight:700;border-radius:11px;font-family:monospace;margin-bottom:15px}.ks13 .paper .qa-acts{margin-top:16px}
+.ks13 .project{padding:23px 0 18px}.ks13 .project h1{font-size:clamp(21px,2.4vw,28px);letter-spacing:-.02em}.ks13 .project .caption{margin:3px 0 0}
+.ks13 select{border:1px solid #c6d5e0;background:white;border-radius:10px;max-width:100%;font-size:14px;color:var(--ink);padding:10px 14px;min-height:43px}
+.ks13 .entry{display:grid;grid-template-columns:1.4fr 1fr;align-items:start;gap:16px}.ks13 .bar{display:flex;gap:6px;align-items:center;margin:15px 0}.ks13 .bar i{flex:1;height:16px;border-radius:5px;background:#24a18b}.ks13 .bar i.off{background:#efc179}
+.ks13 .lab{margin-top:16px;position:relative;border-left:4px solid #0a9681}.ks13 .lab h3{margin-bottom:5px}
+.ks13 .scroll{overflow:auto;max-width:100%;margin-top:18px}.ks13 table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap;text-align:left}.ks13 td,.ks13 th{padding:12px 14px;border-bottom:1px solid var(--line)}.ks13 th{background:#f3f7fa;font-weight:600}
+.ks13 .missing{color:#905007;background:#fff8eb}.ks13 .actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ks13 .note{border-left:3px solid #359b8b;color:#2d6158;background:#eef8f6;padding:12px 15px;font-size:14px;margin:16px 0}
+.ks13 dialog{width:min(93vw,570px);max-height:88vh;overflow:auto;border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:0 25px 100px #041e3133;color:var(--ink)}
+.ks13 dialog::backdrop{background:#08284377;backdrop-filter:blur(3px)}.ks13 dialog label{display:flex;align-items:flex-start;gap:9px;margin:18px 0}.ks13 input[type=checkbox]{width:19px;height:19px;flex-shrink:0}.ks13 dialog .actions{justify-content:flex-end;margin-top:18px}
+.ks13 footer{margin:32px auto 0;border-top:1px solid var(--line);padding:18px 0 28px;color:var(--soft);font-size:13px}
+.ks13 .next{border:0;background:none;padding:4px 0;font-size:14px;color:#006d66;font-weight:600}
+.ks13 .tiny{font-size:13px;color:var(--soft)}.ks13 .hideEmpty:empty{display:none}.ks13 .dark{color:white;background:linear-gradient(140deg,#103652,#13515d);border-color:#183c52}.ks13 .dark h3{color:white}.ks13 .dark p{color:#d5eeeb}
+.ks13 .qa-root p{margin:10px 0}.ks13 .qa-root{margin-bottom:15px}.ks13 .wrap>main{outline:none}
+@media(max-width:780px){.ks13 .wrap{width:94%}.ks13 .triptych,.ks13 .entry,.ks13 .hero{grid-template-columns:1fr}.ks13 .hero .art{inset:0;opacity:.25;background-position:center right}.ks13 .hero .text{padding:28px 22px}.ks13 .hero p{font-size:14px}.ks13 .hero{margin-top:17px}.ks13 .paper{padding:17px}.ks13 .mast .wrap{gap:10px}.ks13 .mast .actions{gap:6px}.ks13 .project{padding:17px 0 14px}.ks13 .brand{font-size:18px;gap:8px}.ks13 .pill{font-size:12px;padding:5px 9px}.ks13 .brand svg{width:40px;height:40px}.ks13 .tiny{font-size:12px}.ks13 .qa-values{gap:7px}.ks13 .qa-root{padding:14px}.ks13 .qa-gauge{gap:5px}.ks13 .qa-btn{font-size:13px;padding:9px 10px}.ks13 .hero .qa-btn{padding:10px 12px}.ks13 .bar i{height:12px}.ks13 select{padding:9px}.ks13 .qa-line .qa-btn{padding:6px}.ks13 .num{margin-bottom:10px}.ks13 .section{padding:20px 0 12px}.ks13 h2{font-size:21px}}
+</style></head>
+<body class="ks13"><div class="mast"><div class="wrap flex spread"><button type="button" class="brand" data-do="home" aria-label="肾域科研首页"><svg viewBox="0 0 56 56" fill="none"><rect width="56" height="56" rx="15" fill="#0c304b"/><g stroke="#73e4d3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M25 23C30 12 17 10 13 19S10 39 17 40s8-7 4-11Q19 26 25 23ZM31 23C26 12 39 10 43 19S46 39 39 40s-8-7-4-11Q37 26 31 23Z"/><path d="M21 26Q27 26 26 37M35 26Q29 26 30 37"/></g></svg><span>肾域·科研<small>KidneySphere Research</small></span></button><div class="actions" id="top"></div></div></div>
+<div class="wrap"><main id="app" tabindex="-1"></main><footer class="flex spread"><span id="foot"></span><button class="next" data-do="home">返回科研平台首页 ↑</button></footer></div><dialog id="pop" aria-label="查看与核对"></dialog>
+<script>// Both the authenticated host and the isolated exercises use this module.
+// No fetch, storage, database client or mutation API is available to the panel.
+const CORE = [['sbp','收缩压','mmHg'],['dbp','舒张压','mmHg'],['scr_umol_l','血肌酐','μmol/L'],['upcr','尿蛋白肌酐比','mg/g']];
+const VISIT_COLUMNS='id,project_id,patient_code,visit_date,sbp,dbp,scr_umol_l,upcr,updated_at';
+const ISSUE_COLUMNS='id,project_id,record_type,record_id,status,severity';
+const esc=v=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+const filled=n=>(typeof n==='number'&&Number.isFinite(n))||(typeof n==='string'&&/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(n.trim())&&Number.isFinite(+n));
+const okDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+const percent=(a,b)=>b?(a*100/b).toFixed(1).replace(/\.0$/,'')+'%':'—';
+const button=(op,label,cls='',attrs='')=>'<button type="button" class="qa-btn '+cls+'" data-qa="'+op+'" '+attrs+'>'+label+'</button>';
+const rowLabel=r=>r.patient_code||'编号缺失';
+const groups={todo:'待核对',missing:'资料缺项',same:'同日多条',server:'平台待处理',change:'口径差异',all:'全部记录'};
+function inspectProject(pid,visits,issues){
+  if(!pid||![visits,issues].every(a=>Array.isArray(a)&&a.every(r=>r?.project_id===pid&&r.id)&&new Set(a.map(r=>r.id)).size===a.length))throw Error('scope');
+  if(visits.some(r=>VISIT_COLUMNS.split(',').some(k=>!Object.hasOwn(r,k)))||issues.some(x=>!x.status||!x.record_type))throw Error('projection');
+  const hits=new Map(),byId=new Map(),same=new Map();
+  const rows=visits.map(r=>{
+    const absent=CORE.filter(([k])=>!filled(r[k])).map(a=>a[1]),valid=okDate(r.visit_date);
+    if(!valid)absent.unshift('随访日期');
+    const row={r,absent,core:absent.length===0,scr:valid&&filled(r.scr_umol_l),code:!!String(r.patient_code??'').trim(),same:'',server:0};
+    if(row.code&&valid){const k=JSON.stringify([r.patient_code,r.visit_date]);if(!same.has(k))same.set(k,[]);same.get(k).push(row)}
+    byId.set(r.id,row);return row;
+  });
+  let conflicts=0,open=0,other=0,accepted=0;
+  for(const set of same.values())if(set.length>1){
+    conflicts++;
+    const values=new Set(set.map(({r})=>JSON.stringify(CORE.map(([k])=>filled(r[k])?Number(r[k]):r[k]??null))));
+    for(let j=0;j<set.length;j++){const row=set[j];row.same=values.size>1?'同日四项有差异':'同日多条，四项相同';row.ordinal='同日 '+(j+1)+' / '+set.length}
+  }
+  for(const q of issues){
+    if(q.status==='WONT_FIX'){accepted++;continue}
+    if(q.status==='RESOLVED')continue;
+    open++;const row=q.record_type==='visit'?byId.get(q.record_id):null;
+    if(row)row.server++;else other++;
+  }
+  for(const row of rows){
+    row.reasons=[!row.code?'研究编号缺失':'',row.absent.length?'缺项或格式待核 · '+row.absent.join('、'):'',row.same,row.server?'平台待处理 '+row.server+' 条':''].filter(Boolean);
+    row.flags={todo:!!row.reasons.length,missing:!row.core||!row.code,same:!!row.same,server:!!row.server,change:row.scr&&!row.core,all:true};
+    for(const flag of Object.keys(groups))if(row.flags[flag])hits.set(flag,(hits.get(flag)||0)+1);
+  }
+  rows.sort((a,b)=>Number(b.flags.todo)-Number(a.flags.todo)||String(a.r.patient_code).localeCompare(String(b.r.patient_code))||String(b.r.visit_date).localeCompare(String(a.r.visit_date)));
+  return {pid,rows,hits:Object.fromEntries(Object.keys(groups).map(k=>[k,hits.get(k)||0])),core:rows.filter(a=>a.core).length,scr:rows.filter(a=>a.scr).length,total:rows.length,conflicts,open,other,accepted};
+}
+function reportText(d,stamp,mode){
+  return ['肾域·科研   /   科研智能助手',mode+'  ·  本次读取汇总  ·  '+stamp,
+   '本报告不含项目名称、研究编号、行级数据和自由文本。','',
+   '已登记随访记录 '+d.total+' 条','核心四项齐全 '+d.core+' / '+d.total+'  '+percent(d.core,d.total),
+   '仅要求随访日期与血肌酐有值 '+d.scr+' / '+d.total+'  '+percent(d.scr,d.total),
+   '放宽口径多计 '+d.hits.change+' 条。两种口径均以所有已登记随访行为分母。',
+   '待核对随访 '+d.hits.todo+' 条（按原记录去重），其中缺项或格式待核 '+d.hits.missing+' 条。同编号同日多条 '+d.conflicts+' 组。',
+   '平台待处理问题 '+d.open+' 条，其中其他类型或无法关联随访 '+d.other+' 条。接受不修复 '+d.accepted+' 条，未视作已更正。',
+   '核心四项为收缩压、舒张压、血肌酐和尿蛋白肌酐比，另须有随访日期。零分母没有可计算的比例。',
+   '以项目方案为准。历史未采集或不适用的字段不自动补值。按字段和日期检查，未判定数值合理性、知情同意或入组资格。重复行保留。分批读取不代表冻结版本。未向中心发送信息。'].join('\r\n');
+}
+function mountAssistant(root,host){
+  let intent=0,serial=0,cache=null,stamp='',selected=-1,page=0,key='todo',phase='idle',active='',disposed=false;
+  const scope=()=>{let a=host.access();return a?.read===true&&a.project?JSON.stringify([a.project,a.epoch,!!a.write,!!a.exportable]):''};
+  const reset=(reason='idle')=>{++serial;cache=null;stamp='';selected=-1;key='todo';page=0;active=scope();phase=reason;draw()};
+  const refresh=()=>{if(!disposed&&scope()!==active)reset()};
+  const invalidate=()=>{if(!disposed&&(cache||phase==='busy'))reset('stale')};
+  const matches=()=>!disposed&&active!==''&&scope()===active;
+  function draw(){
+    if(disposed)return;
+    const a=host.access()||{},d=cache, obj=d?.rows[selected];
+    let title='<div class="qa-head"><div><div class="qa-kicker">项目质控　/　'+esc(host.mode)+'</div><h2>科研智能助手</h2></div>';
+    if(!matches()){root.innerHTML=title+'</div><p class="qa-empty">请选择有读取权限的项目。未加载任何随访。</p>';return}
+    const head=title+'<div class="qa-acts">'+(d&&d.total&&a.exportable?button('download','下载汇总'):'')+button('scan',phase==='busy'?'正在核对…':d||phase==='stale'?'重新核对':phase==='error'?'重新读取':'开始核对','main',phase==='busy'?'disabled':'')+'</div></div>';
+    if(!d){root.innerHTML=head+'<div class="qa-notice" role="status">'+({idle:'按当前项目的随访记录核对缺项、同日多条和平台待处理问题，可比较两种统计口径。',stale:'项目数据可能已变，旧结果已清除。请重新核对后再使用或下载。',busy:'正在读取本项目的随访和问题清单…',error:'未能完整读取本项目，暂时无法判断。请核实权限后重试。'}[phase])+'</div><p>原项目直接核对，无需重建或重新导入。缺项请先核对研究方案，未要求采集的字段无须补齐。只读取本项目需要的字段。不会自动更正、发消息、关闭问题或调用外部模型。</p>';return}
+    let tile=(label,n,caption,tone='')=>'<div class="qa-tile '+tone+'"><span>'+label+'</span><b>'+n+'</b><small>'+caption+'</small></div>';
+    let list=d.rows.map((r,i)=>({r,i})).filter(x=>x.r.flags[key]),part=list.slice(12*page,12*page+12);
+    let view=head+'<div class="qa-sub" role="status">本次读取 '+esc(stamp)+' · '+(a.write?'更正须人工确认':'当前仅可查看')+' · '+(!d.total?'暂无可下载记录':a.exportable?'可下载汇总':'不可导出')+'</div>'+
+    '<div class="qa-metrics">'+tile('已登记随访',d.total+' <i>条</i>','保留全部原记录')+tile('核心四项完整率',percent(d.core,d.total),d.core+' / '+d.total+' 条齐全','green')+tile('待核对随访',d.hits.todo+' <i>条</i>','按记录去重 · 同日多条 '+d.conflicts+' 组','amber')+tile('平台待处理',d.open+' <i>条</i>','其他类型或未关联 '+d.other+' 条')+'</div>';
+    const gauge=(name,num)=>'<div class="qa-gauge"><span>'+name+'</span><div><i style="width:'+(d.total?num*100/d.total:0)+'%"></i></div><b>'+num+' / '+d.total+'</b></div>';
+    view+='<div class="qa-compare"><div><h3>同一批随访，换个口径看</h3>'+gauge('日期与核心四项',d.core)+gauge('日期与血肌酐',d.scr)+'</div><aside>'+(d.total?'只看血肌酐会多计 <b>'+d.hits.change+'</b> 条。':'暂无随访，完整率不可计算。')+(d.hits.change?button('filter:change','查看差异 →','link'):'')+'</aside></div>';
+    view+='<details class="qa-info"><summary>统计口径与边界</summary>四项是统一查看口径，不能代替项目方案。未要求采集的字段不要补填。每条随访按记录计一次，分母包含同一编号同日的多条记录。两种口径均需有效日期。核心四项为收缩压、舒张压、血肌酐、尿蛋白肌酐比（UPCR）。0 视为有值，仅核对填写情况。不能据此判定测量合理性、入组资格或应随访完成率。平台问题按问题条数统计，已接受不修复 '+d.accepted+' 条，不视为已更正。读取并非冻结版本。</details>';
+    view+='<div class="qa-toolbar" role="group" aria-label="筛选核对记录">'+Object.entries(groups).map(([k,v])=>button('filter:'+k,v+' '+d.hits[k],'tab','aria-pressed="'+(key===k)+'"')).join('')+'</div>';
+    if(d.total&&a.exportable)view+='<details class="qa-info"><summary>预览汇总报告 · 不含研究编号</summary><pre class="qa-report">'+esc(reportText(d,stamp,host.mode))+'</pre></details>';
+    if(obj){
+      const r=obj.r;
+      const peers=obj.same?d.rows.map((x,j)=>({x,j})).filter(({x})=>x.r.patient_code===r.patient_code&&x.r.visit_date===r.visit_date):[];
+      const compare=peers.length?'<div class="qa-peer"><strong>同日记录对照</strong><small>序号仅供本次核对，不能据此确定采集先后。</small>'+peers.map(({x,j})=>'<div class="qa-line"><b>'+x.ordinal+'</b><div>'+CORE.map(([k,n,u])=>esc(n+' '+(filled(x.r[k])?x.r[k]+' '+u:'待核'))).join(' · ')+'</div>'+(j===selected?'<small>当前记录</small>':button('detail:'+j,'切换到这条','link'))+'</div>').join('')+'</div>':'';
+      view+='<section class="qa-detail" tabindex="-1"><div class="qa-head"><h3>'+esc(rowLabel(r))+'　'+esc(r.visit_date||'日期未填')+'</h3>'+button('back','收起','link')+'</div><div class="qa-values">'+CORE.map(([k,n,u])=>'<div><small>'+n+'</small><b>'+esc(filled(r[k])?r[k]:(r[k]==null||r[k]===''?'未填':'格式待核'))+'</b><small>'+u+'</small></div>').join('')+'</div>'+
+      compare+'<p>'+esc(obj.reasons.join(' · ')||'当前规则未标出缺项。')+'</p><div class="qa-note"><strong>核对提纲</strong><br>'+esc(obj.same?'请比对同日各次采集的时间、来源和单位，先确认是否为两次不同的随访，不自动合并。':obj.absent.length?'请先核对方案是否要求采集。若需要，再对照原始记录，确认'+obj.absent.join('、')+'是否有记录、单位是否一致。未查到时保留缺失，不用 0 补齐。':'请回到原始记录核实采集来源和日期，并逐条查看平台已有问题。')+'<br><small>仅供人工核对，未向研究中心发送。</small></div><div class="qa-acts">'+(a.write?button('edit',host.editLabel||'核对原记录','main'):'<small>当前无更正权限</small>')+(obj.code?button('history','查看随访记录'):'')+button('issues','平台问题清单')+'</div></section>';
+    }
+    view+='<div class="qa-lines">'+(part.map(({r:x,i})=>'<div class="qa-line"><div><b>'+esc(rowLabel(x.r))+'</b><small>'+esc((x.r.visit_date||'日期未填')+(x.ordinal?' · '+x.ordinal:''))+'</small></div><div>'+esc(x.reasons.join(' · ')||'所查字段齐全')+'</div>'+button('detail:'+i,'查看详情','link','aria-label="查看详情 '+esc(rowLabel(x.r))+' '+esc(x.r.visit_date+(x.ordinal?' '+x.ordinal:''))+'"')+'</div>').join('')||'<div class="qa-empty">'+(d.total?'当前筛选无记录，请同时查看平台问题清单。':'尚无随访记录。')+'</div>')+'</div>';
+    if(list.length>12)view+='<div class="qa-acts">'+button('prev','上一页','',!page?'disabled':'')+(page+1)+' / '+Math.ceil(list.length/12)+button('next','下一页','',12*(page+1)>=list.length?'disabled':'')+'</div>';
+    view+='<div class="qa-bottom"><small>只做字段核对，不自动改写记录。平台问题和随访条数分开统计。</small>'+button('issues','查看平台问题 →','link')+'</div>';
+    root.innerHTML=view;
+  }
+  async function scan(){
+    if(!matches()||phase==='busy')return;
+    reset('busy');const token=serial,pid=host.access().project;
+    try{
+      const response=await host.read();
+      if(disposed||token!==serial)return;
+      if(!matches())return reset();
+      cache=inspectProject(pid,response.visits,response.issues);
+      if(!cache.hits.todo)key='all';
+      stamp=new Date().toLocaleString('zh-CN',{hour12:false});phase='ready';draw();
+    }catch{if(!disposed&&token===serial)reset('error')}
+  }
+  async function act(e){
+    const el=e.target.closest('[data-qa]');if(!el||!root.contains(el)||el.disabled||disposed)return;
+    if(!matches())return reset();
+    const action=++intent;const [op,arg]=el.dataset.qa.split(':');
+    if(op==='scan')return scan();
+    if(!cache)return;
+    const a=host.access(),row=cache.rows[selected]?.r;
+    if(['edit','history','download','issues'].includes(op)){
+      const tok=serial;
+      try{
+        if(!await host.check()||!matches()){if(tok===serial)reset('error');return}
+        const stillCurrent=()=>tok===serial&&action===intent&&!!cache&&matches()&&row===cache.rows[selected]?.r;if(!stillCurrent())return;
+        if(op==='edit'&&a.write&&row)return await host.edit(row,invalidate,stillCurrent);
+        if(op==='history'&&row?.patient_code)return await host.history(row,stillCurrent);
+        if(op==='issues')return await host.issues();
+        if(op==='download'&&a.exportable&&cache.total){el.disabled=true;try{return await host.download(reportText(cache,stamp,host.mode),stillCurrent,cache.total)}finally{el.disabled=false}}
+      }catch{if(tok===serial&&intent===action)reset('error')}return;
+    }
+    if(op==='filter'&&Object.hasOwn(groups,arg)){key=arg;selected=-1;page=0}
+    if(op==='detail'&&cache.rows[+arg])selected=Number(arg);
+    if(op==='prev'||op==='next'){page+=op==='prev'?-1:1;selected=-1}
+    if(op==='back')selected=-1;
+    draw();if(selected>=0)root.querySelector('.qa-detail')?.focus();else if(op==='filter')root.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+  }
+  root.classList.add('qa-root');root.addEventListener('click',act);reset();
+  return {refresh,invalidate,reset:()=>reset(),dispose(){disposed=true;serial++;cache=null;root.removeEventListener('click',act);root.replaceChildren()}};
+}
+
+// Offline fixture adapter only. It cannot call any host or submit data.
+const preview=false,by=id=>document.getElementById(id),app=by('app'),pop=by('pop');
+const cmd=(op,label,c='')=>'<button class="qa-btn '+c+'" data-do="'+op+'">'+label+'</button>';
+const tabs=['项目概览','随访看板','数据质控','科研智能助手','修改记录','导出与快照'];
+let key13='home',tab13=0,ctl=null,filt='all';
+const spaces={};
+function fixture(id){
+  const hd=id==='demo',empty=id==='blank',n=hd?'练习':id==='read'?'观察':'队列';
+  const make=(code,date,a,b,c,d)=>({id:id+'-'+code+'-'+date,project_id:id,patient_code:(hd?'S':id==='read'?'T':'R')+code,visit_date:'2026-'+date,sbp:a,dbp:b,scr_umol_l:c,upcr:d,updated_at:'v0'});
+  let visits=[
+    make('001','03-12',122,78,91,null),make('001','06-12',118,77,96,116),
+    make('002','03-17',null,75,108,81),make('002','06-17',115,70,null,90),
+    make('003','03-22',116,77,83,0),make('003','06-22',123,73,82,84),
+    make('004','03-25',122,72,103,113),make('004','06-25',119,70,101,104)
+  ];
+  if(hd){visits[7].visit_date=visits[6].visit_date;visits[7].id='demo-dual'}
+  if(empty)visits=[];
+  if(id==='read')visits=visits.slice(0,4);
+  const issues=empty?[]:[0,3,2].map((a,i)=>({project_id:id,record_type:'visit',record_id:visits[a].id,severity:'warning',id:'i'+i,status:i===2?'WONT_FIX':'OPEN'}));
+  const changes=[[0,'upcr',132],[2,'sbp',121],[3,'scr_umol_l',106]];
+  return {id,visits,issues,changes,events:[],shots:[],stale:false,name:hd?'慢性肾脏病随访 · 练习组':id==='read'?'肾移植随访 · 只读示例':empty?'新建随访项目 · 空表示例':'慢性肾脏病随访研究',write:id!=='read',exportable:id!=='read',mode:hd?'模拟练习':'正式项目预览 · 虚构数据'};
+}
+const current=()=>spaces[key13];
+function saveText(body,label='核对汇总'){
+ const url=URL.createObjectURL(new Blob(['\ufeff',body],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='模拟数据-'+label+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)
+}
+function mount13(){
+ const s=current();ctl=mountAssistant(by('qa'),{
+    mode:s.mode,access:()=>({project:key13,read:s===current(),epoch:key13,write:s.write,exportable:s.exportable}),
+    check:async()=>s===current(),read:async()=>{s.stale=false;return {visits:structuredClone(s.visits),issues:structuredClone(s.issues)}},
+    history:r=>history13(r),issues:()=>choose(2),download:body=>saveText(body),edit:r=>inspect13(s.visits.findIndex(v=>r.id===v.id)),editLabel:'核对原记录'
+ });
+}
+function welcome13(){
+ by('top').innerHTML='<span class="pill">内部预览 · 虚构数据</span>';
+ app.innerHTML='<section class="hero"><div class="art"></div><div class="text"><span class="flag">KIDNEYSPHERE　 /　 RESEARCH</span><h1>从一个研究问题<br><span>开始第一次随访</span></h1><p>先用示例走一遍核对流程，再切换到正式项目预览。两个工作台共用一套操作，各自保留独立记录。</p><div class="actions">'+cmd('demo','进入模拟工作台　→','main')+cmd('project','查看正式项目预览','outline')+'</div><small>本页全部使用虚构资料，无需登录，不会写入正式项目。</small></div></section>'+
+ '<div class="section flex spread"><h2>用一条随访走完核对</h2><button class="next" data-do="direct">直接体验科研智能助手 →</button></div><div class="triptych">'+
+ [['找到缺项','看核心四项是否齐全，比较只看血肌酐会多计哪些记录。'],['对照原记录','查看研究编号与采集日期。只有核对原件并确认理由后，才能更正。'],['复算并留痕','旧结果失效后重新核对，查看修改记录，导出不含行级资料的汇总。']].map(([a,b],i)=>'<article class="paper"><span class="num">0'+(i+1)+'</span><h3>'+a+'</h3><p>'+b+'</p></article>').join('')+'</div><div class="paper lab"><h3>现网与这份预览有何区别？</h3><p>现网 V12 的科研智能助手只在模拟血透样例里出现。此处预览升级后的项目核对流程。正式项目仍由原工作台管理访问、更正和冻结。血透超滤量练习表不能直接当作正式随访表导入。</p></div>';
+}
+function enter13(k,t=0){
+ if(!preview&&k!=='demo'){if(k==='home')location.assign('/');return}
+ ctl?.dispose();ctl=null;if(pop.open)pop.close();key13=k;
+ by('foot').textContent=preview?'V13 内部预览　·　全部为虚构数据，刷新后重置　·　未上线':'模拟练习　·　练习数据只在本页，刷新后重置，不会带入正式项目';
+ if(k==='home'){welcome13();window.scrollTo(0,0);return}
+ const s=spaces[k]??=fixture(k);
+ by('top').innerHTML='<span class="pill '+(k!=='demo'?'formal':'')+'">'+s.mode+'</span>'+cmd('home','平台首页')+(preview?cmd(k==='demo'?'project':'demo',k==='demo'?'切到正式预览':'切到模拟练习','link'):'');
+ app.innerHTML='<div class="project flex spread"><div><div class="qa-kicker">'+(k==='demo'?'模拟中心　/　科研工作台':'虚构中心　/　'+(s.write?'项目负责人':'只读协作人'))+'</div><h1>'+s.name+'</h1></div><div class="actions">'+(k==='demo'?(!preview?'<a class="qa-btn" href="/staff" target="_blank" rel="noopener noreferrer">已有项目？登录继续 ↗</a><a class="qa-btn" href="/registry-practice.html#start" target="_blank" rel="noopener">试填随访 ↗</a><a class="qa-btn" href="/registry-practice.html#overviewSection" target="_blank" rel="noopener">血透冲突专项 ↗</a>':'')+cmd('reset','重置练习'):'<select id="switcher" aria-label="选择虚构项目">'+[['project','研究 A · 可更正'],['read','研究 B · 只读'],['blank','研究 C · 空项目']].map(([id,l])=>'<option value="'+id+'" '+(k===id?'selected':'')+'>'+l+'</option>').join('')+'</select>')+'</div></div>'+
+ '<nav class="ks-nav13" aria-label="工作台导航">'+tabs.map((v,i)=>'<button class="ks-main-link '+(i===3?'qa-highlight':'')+'" data-do="tab:'+i+'">'+v+'</button>').join('')+'</nav><div id="pane"></div><section id="qa" hidden></section><div class="qa-sub section tiny">仅用于科研流程演示。所有示例均为虚构，不连接账户、数据库或外部模型。'+(k!=='demo'?' 正式数据始终由原系统按项目权限管理。':' 练习与正式项目相互隔离。')+'</div>';
+ if(by('switcher'))by('switcher').onchange=e=>enter13(e.target.value,tab13);
+ filt='all';mount13();choose(t);
+}
+const calc13=s=>inspectProject(s.id,s.visits,s.issues);
+function table13(s,items){
+ const sorted=s.visits.map((r,i)=>[r,i]).filter(([r])=>items.includes(r));
+ if(!sorted.length)return '<p class="qa-empty">暂无符合条件的随访。</p>';
+ return '<div class="scroll" tabindex="0"><table><thead><tr><th>研究编号</th><th>随访日期</th><th>血压 mmHg</th><th>血肌酐 μmol/L</th><th>UPCR mg/g</th><th>操作</th></tr></thead><tbody>'+sorted.map(([r,i])=>'<tr><td>'+esc(r.patient_code)+'</td><td>'+esc(r.visit_date)+'</td><td>'+(r.sbp??'未填')+' / '+(r.dbp??'未填')+'</td>'+[r.scr_umol_l,r.upcr].map(n=>'<td class="'+(n==null?'missing':'')+'">'+(n??'未填')+'</td>').join('')+'<td>'+cmd('view:'+i,'查看','link')+'</td></tr>').join('')+'</tbody></table></div>'
+}
+function choose(t){
+ tab13=t;const s=current(),d=calc13(s),p=by('pane');p.replaceChildren();
+ for(const [i,n] of [...document.querySelectorAll('.ks-main-link')].entries()){if(i===t)n.setAttribute('aria-current','page');else n.removeAttribute('aria-current')}
+ by('qa').hidden=t!==3;p.hidden=t===3;
+ const open=cmd('tab:3',s.stale?'前往复算 →':'打开科研智能助手 →','main');
+ const note=s.stale?'<div class="qa-notice">已更改记录。助手旧结果失效，请重新核对。 '+open+'</div>':'';
+ if(t===0)p.innerHTML=note+'<div class="entry"><div class="paper"><div class="flex spread"><h2>项目概览</h2><span class="tiny">按已登记记录统计</span></div><div class="qa-metrics">'+[['入组编号',new Set(s.visits.map(r=>r.patient_code)).size],['随访记录',d.total],['四项齐全',percent(d.core,d.total)],['平台待处理',d.open]].map(([l,n])=>'<div class="qa-tile"><span>'+l+'</span><b>'+n+'</b></div>').join('')+'</div><h3>核心四项完整度</h3><div class="bar">'+s.visits.map(r=>'<i class="'+(d.rows.find(x=>x.r===r).core?'':'off')+'"></i>').join('')+'</div><p>'+d.core+' 条齐全，'+(d.total-d.core)+' 条缺项。每格代表一条随访，缺项不按零计算。</p></div><section class="paper dark"><h3>科研智能助手</h3><p>核对已登记的随访、定位缺项、比较不同统计口径。所有更正都需要人工确认。</p><div class="qa-acts">'+open+'</div></section></div><section class="paper lab"><h3>从哪里开始？</h3><p>'+(!s.write?'当前为只读示例。进入助手可查看缺项，不能更正或导出。':s.visits.length?'进入助手，点击“开始核对”，打开第一条记录的详情。对照模拟原件后，确认更正并重新核对。':'当前没有随访记录。空项目不计算完整率。')+'</p></section>';
+ if(t===1)p.innerHTML='<section class="paper"><div class="flex spread"><h2>随访看板</h2>'+open+'</div><p>每行一条登记记录。横向滑动可查看全部字段。</p>'+table13(s,s.visits)+'</section>';
+ if(t===2)p.innerHTML='<section class="paper"><div class="flex spread"><h2>数据质控</h2>'+open+'</div><p>平台待处理 '+d.open+' 条 · 已更正 '+s.issues.filter(x=>x.status==='RESOLVED').length+' 条 · 接受不修复 '+d.accepted+' 条。接受不修复仍可能有缺项。</p>'+s.issues.map(q=>{let i=s.visits.findIndex(r=>r.id===q.record_id),v=s.visits[i];return '<div class="qa-line"><div><b>'+v.patient_code+'</b><small>'+v.visit_date+'</small></div><div>'+({OPEN:'待处理',RESOLVED:'已更正',WONT_FIX:'接受不修复'})[q.status]+' · '+CORE.find(a=>a[0]===s.changes.find(a=>a[0]===i)[1])[1]+'</div>'+cmd('view:'+i,'查看原记录','link')+'</div>'}).join('')+'</section>';
+ if(t===4)p.innerHTML='<section class="paper"><h2>修改记录</h2><p>模拟记录仅在本页保留。正式项目中的修改记录由平台按权限管理。</p>'+(!s.write?'<div class="qa-notice">当前角色不可查看字段修改明细。</div>':!s.events.length?'<p class="qa-empty">尚未更正记录。</p>':s.events.slice().reverse().map((x,i)=>'<div class="qa-line"><div><b>'+x.code+'</b><small>'+x.date+'</small></div><div>'+x.name+'　'+(x.old??'未填')+' → '+(x.val??'未填')+' '+x.unit+'<br><small>'+x.why+'</small></div>'+(i===0&&x.val!=null?cmd('undo','撤回本次演示','link'):'已留痕')+'</div>').join(''))+'<div class="qa-acts">'+open+'</div></section>';
+ if(t===5)p.innerHTML='<section class="paper"><h2>导出与快照</h2><p>只保存此刻的模拟汇总，刷新即清除。真实的分析包仍需在原平台单独确认冻结。</p><div class="qa-acts">'+(!s.exportable?'当前角色无导出权限。':s.stale?'助手结果已失效，请先复算。':!d.total?'空项目没有可导出记录。':cmd('snapshot','保存模拟汇总快照','main'))+open+'</div>'+s.shots.map((v,i)=>'<div class="qa-line"><b>模拟版本 '+(i+1)+'</b><span>'+v.n+' / '+v.total+' 条核心四项齐全 · '+v.time+'</span>'+cmd('file:'+i,'下载该版','link')+'</div>').join('')+'</section>';
+ if(t===3)ctl.refresh();
+ window.scrollTo(0,0);
+}
+function modal13(content){pop.innerHTML='<div class="flex spread"><h2>核对模拟记录</h2>'+cmd('close','关闭','link')+'</div>'+content;pop.showModal()}
+function history13(r){const s=current();modal13(table13(s,s.visits.filter(x=>x.patient_code===r.patient_code)))}
+function inspect13(i){
+ const s=current(),r=s.visits[i];if(!r)return;
+ const spec=s.changes.find(x=>x[0]===i),field=spec&&CORE.find(x=>x[0]===spec[1]),fix=s.write&&spec&&r[spec[1]]==null&&i!==2;
+ modal13('<p class="caption">'+r.patient_code+' · '+r.visit_date+'　/　'+s.mode+'</p><div class="qa-values">'+CORE.map(([k,n,u])=>'<div><small>'+n+'</small><b>'+(r[k]??'未填')+'</b><small>'+u+'</small></div>').join('')+'</div>'+
+ (fix?'<div class="note">模拟原件显示 '+field[1]+' <b>'+spec[2]+' '+field[2]+'</b>。目前登记值为“未填”。</div><p>更正原因　对照模拟原件补录遗漏字段</p><label><input type="checkbox" id="ack">我已核对原件、日期与单位，确认仅更正这一项。</label><div class="actions">'+cmd('close','暂不更正')+'<button class="qa-btn main" data-do="fix:'+i+'" id="confirm" disabled>确认更正</button></div>':'<div class="note">'+(!s.write?'只读角色，无法更正。':i===2?'该项已接受不修复，保留缺失。':s.id==='demo'&&i>=6?'同日记录须核实采集来源，本例没有充分依据选择或合并。':'没有新的模拟回执，不代填数据。')+'</div>'));
+ if(fix)by('ack').onchange=e=>by('confirm').disabled=!e.target.checked;
+}
+function change13(i,undo){
+ const s=current(),spec=s.changes.find(x=>x[0]===i);
+ if(!s.write||!spec||i===2||!pop.open||!by('ack')?.checked)return;
+ const r=s.visits[i],f=CORE.find(a=>a[0]===spec[1]),old=r[f[0]],val=undo?null:spec[2];
+ if(undo?(s.events.at(-1)?.i!==i||old!==spec[2]):old!=null)return;
+ r[f[0]]=val;r.updated_at='v'+(s.events.length+1);
+ s.issues.find(q=>q.record_id===r.id).status=undo?'OPEN':'RESOLVED';
+ s.events.push({i,code:r.patient_code,date:r.visit_date,name:f[1],unit:f[2],old,val,why:undo?'撤回模拟补录，保留两次变更':'对照模拟原件补录遗漏字段'});
+ s.stale=true;pop.close();ctl.invalidate();choose(3);
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-do]');if(!b||b.disabled)return;
+ const [op,n]=b.dataset.do.split(':'),s=current();
+ if(['project','demo','home'].includes(op))return enter13(op);
+ if(op==='direct')return enter13('project',3);
+ if(op==='close')return pop.close();
+ if(op==='tab')return choose(+n);
+ if(op==='view'){if(pop.open)pop.close();return inspect13(+n)}
+ if(op==='fix')return change13(+n,false);
+ if(op==='undo'&&s.write&&s.events.at(-1)?.val!=null){modal13('<p class="note">仅撤回最近一次模拟补录，历史和已有快照都会保留。</p><label><input type="checkbox" id="ack">确认恢复该字段原值</label><div class="actions">'+cmd('close','取消')+cmd('restore','确认撤回','main')+'</div>');return}
+ if(op==='restore')return change13(s.events.at(-1)?.i,true);
+ if(op==='snapshot'&&s.exportable&&!s.stale){const d=calc13(s);if(!d.total)return;const time=new Date().toLocaleTimeString('zh-CN');s.shots.push({n:d.core,total:d.total,time,content:reportText(d,time,s.mode)});choose(5)}
+ if(op==='file'&&s.exportable)saveText(s.shots[+n].content,'模拟快照-'+(+n+1));
+ if(op==='reset'&&s.id==='demo')modal13('<p class="note">重置本练习的记录、变更和快照？</p><div class="actions">'+cmd('close','保留')+cmd('again','确认重置','main')+'</div>');
+ if(op==='again'&&s.id==='demo'){delete spaces.demo;enter13('demo')}
+});
+enter13(preview?'home':'demo',location.hash==='#assistantPanel'?3:0);
+
+</script></body></html>

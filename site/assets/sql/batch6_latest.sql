@@ -10242,3 +10242,420 @@ COMMENT ON FUNCTION public.mark_patient_visit_reviewed(uuid,uuid) IS
 
 INSERT INTO public.registry_schema_versions(version) VALUES('0049_qc_entry_review') ON CONFLICT(version) DO NOTHING;
 COMMIT;
+
+-- MIGRATION 052: 0050_registry_versioned_corrections.sql
+-- Local candidate 0050. Apply as one transaction only after a separate release review.
+BEGIN;
+SET LOCAL lock_timeout='4s';
+SET LOCAL search_path=pg_catalog, public, pg_temp;
+LOCK TABLE public.patients_baseline,public.visits_long,public.labs_long IN SHARE ROW EXCLUSIVE MODE;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.registry_schema_versions WHERE version='0049_qc_entry_review')
+    OR EXISTS (SELECT 1 FROM public.registry_schema_versions WHERE version>'0049_qc_entry_review')
+    THEN RAISE EXCEPTION 'unexpected_schema_version'; END IF;
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.upsert_lab_record(uuid,text,date,text,numeric,text,timestamptz,uuid)')) IS DISTINCT FROM '5b9ced6d20646b2ce425efd7c74a7d70' THEN RAISE EXCEPTION 'unexpected_definition: public.upsert_lab_record'; END IF;
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.import_registry_rows(uuid,text,jsonb,uuid)')) IS DISTINCT FROM 'a6e429c38d580089c509ae3725b072c8' THEN RAISE EXCEPTION 'unexpected_definition: public.import_registry_rows'; END IF;
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('public.correct_registry_record(uuid,text,uuid,jsonb,text)')) IS DISTINCT FROM 'b328847a7538bc1f336d6636322eb692' THEN RAISE EXCEPTION 'unexpected_definition: public.correct_registry_record'; END IF;
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('registry_private.lock_visit_project()')) IS DISTINCT FROM '7bc2b57da6abee2ed9c3b00d32510012' THEN RAISE EXCEPTION 'unexpected_definition: registry_private.lock_visit_project'; END IF;
+  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid=to_regprocedure('registry_private.check_research_dates()')) IS DISTINCT FROM 'bcad832f7f341eaacca8581dfc3e57b8' THEN RAISE EXCEPTION 'unexpected_definition: registry_private.check_research_dates'; END IF;
+END $$;
+-- Save only the prior table grants affected by this migration, never application records.
+CREATE TABLE registry_private.v13_restore_acl (
+  rel regclass PRIMARY KEY, old_grants jsonb NOT NULL, after_acl text
+);
+REVOKE ALL ON registry_private.v13_restore_acl FROM PUBLIC,anon,authenticated,service_role;
+DO $$
+DECLARE t regclass; grants jsonb; who text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['public.patients_baseline'::regclass,'public.visits_long'::regclass,'public.labs_long'::regclass] LOOP
+    IF EXISTS (SELECT FROM pg_attribute a CROSS JOIN LATERAL aclexplode(a.attacl) g
+        WHERE a.attrelid=t AND g.privilege_type='UPDATE' AND g.grantee IN (0,'anon'::regrole,'authenticated'::regrole))
+      OR EXISTS (SELECT FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) g
+        WHERE c.oid=t AND g.privilege_type IN ('UPDATE','DELETE') AND g.grantee IN (0,'anon'::regrole,'authenticated'::regrole)
+        AND (g.is_grantable OR g.grantee=0 OR g.grantor<>c.relowner))
+      THEN RAISE EXCEPTION 'unexpected_prior_grants: %',t; END IF;
+    SELECT coalesce(jsonb_agg(jsonb_build_array(g.grantee::regrole::text,g.privilege_type)),'[]')
+      INTO grants FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) g
+      WHERE c.oid=t AND g.grantee IN ('anon'::regrole,'authenticated'::regrole) AND g.privilege_type IN ('UPDATE','DELETE');
+    EXECUTE format('REVOKE UPDATE,DELETE ON TABLE %s FROM anon,authenticated',t);
+    FOREACH who IN ARRAY ARRAY['anon','authenticated'] LOOP
+      IF has_table_privilege(who,t,'DELETE') OR has_any_column_privilege(who,t,'UPDATE') THEN
+        RAISE EXCEPTION 'unexpected_inherited_grants: %',t;
+      END IF;
+    END LOOP;
+    INSERT INTO registry_private.v13_restore_acl(rel,old_grants,after_acl)
+      SELECT t,grants,md5(coalesce(relacl::text,'')) FROM pg_class WHERE oid=t;
+  END LOOP;
+END $$;
+
+CREATE FUNCTION registry_private.v13_record_version(expected jsonb, actual text)
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE parsed timestamptz;
+BEGIN
+  IF jsonb_typeof(expected) IS DISTINCT FROM 'string' OR
+    (expected #>> '{}') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})$'
+    THEN RAISE EXCEPTION 'record_version_required'; END IF;
+  BEGIN
+    parsed := (expected #>> '{}')::timestamptz;
+  EXCEPTION WHEN data_exception THEN
+    RAISE EXCEPTION 'record_version_required';
+  END;
+  IF actual IS NULL OR actual::timestamptz IS DISTINCT FROM parsed THEN
+    RAISE EXCEPTION 'stale_registry_record';
+  END IF;
+END $$;
+REVOKE ALL ON FUNCTION registry_private.v13_record_version(jsonb,text) FROM PUBLIC,anon,authenticated;
+
+-- Runs after the existing tr_*_updated_meta triggers. Do not alter other tables.
+CREATE FUNCTION registry_private.v13_touch_version()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF TG_OP='UPDATE' THEN
+    IF NOT isfinite(OLD.updated_at) THEN RAISE EXCEPTION 'record_version_required'; END IF;
+    NEW.updated_at := greatest(clock_timestamp(),OLD.updated_at+interval '1 microsecond');
+  ELSIF current_setting('role',true) IN ('anon','authenticated') THEN
+    NEW.updated_at := clock_timestamp();
+    NEW.updated_by := NULL;
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION registry_private.v13_touch_version() FROM PUBLIC,anon,authenticated;
+CREATE OR REPLACE FUNCTION registry_private.lock_visit_project()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF auth.uid() IS NULL OR public.has_project_permission(NEW.project_id,'write') THEN
+    PERFORM 1 FROM public.projects WHERE id=NEW.project_id FOR KEY SHARE;
+    -- FOR SHARE needs UPDATE rights. Lock here without exposing the row or its existence.
+    -- The separate SECURITY INVOKER date check still requires a caller-visible baseline.
+    IF (auth.uid() IS NULL AND coalesce(current_setting('role',true),'none') NOT IN ('anon','authenticated'))
+        OR public.has_project_permission(NEW.project_id,'write') THEN
+      PERFORM 1 FROM public.patients_baseline b WHERE b.project_id=NEW.project_id
+        AND b.patient_code=NEW.patient_code FOR SHARE;
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE OR REPLACE FUNCTION registry_private.check_research_dates()
+RETURNS trigger LANGUAGE plpgsql
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_baseline_date date;
+BEGIN
+  IF TG_TABLE_NAME='patients_baseline' THEN
+    IF TG_OP='UPDATE' AND NEW.baseline_date IS NOT DISTINCT FROM OLD.baseline_date THEN RETURN NEW; END IF;
+    IF TG_OP='UPDATE' THEN
+      IF NEW.baseline_date IS NULL AND EXISTS(SELECT 1 FROM public.visits_long v
+        WHERE v.project_id=NEW.project_id AND v.patient_code=NEW.patient_code) THEN
+        RAISE EXCEPTION 'baseline_date_required_with_visits';
+      END IF;
+      IF EXISTS(SELECT 1 FROM public.visits_long v WHERE v.project_id=NEW.project_id
+        AND v.patient_code=NEW.patient_code AND v.visit_date<NEW.baseline_date) THEN
+        RAISE EXCEPTION 'baseline_date_after_existing_visit';
+      END IF;
+    END IF;
+  ELSE
+    IF TG_OP='UPDATE' AND ROW(NEW.visit_date,NEW.project_id,NEW.patient_code)
+      IS NOT DISTINCT FROM ROW(OLD.visit_date,OLD.project_id,OLD.patient_code) THEN RETURN NEW; END IF;
+    IF NEW.visit_date IS NULL THEN RAISE EXCEPTION 'missing_visit_date'; END IF;
+    -- FOR SHARE conflicts with a concurrent baseline-date UPDATE (FOR NO KEY
+    -- UPDATE); the FK's weaker KEY SHARE lock alone would not protect this check.
+    IF TG_OP='INSERT' THEN
+      -- Locked by a_registry_project_lock on authorized inserts; preserve the RLS check.
+      SELECT b.baseline_date INTO v_baseline_date FROM public.patients_baseline b
+        WHERE b.project_id=NEW.project_id AND b.patient_code=NEW.patient_code;
+    ELSE
+      SELECT b.baseline_date INTO v_baseline_date FROM public.patients_baseline b
+        WHERE b.project_id=NEW.project_id AND b.patient_code=NEW.patient_code FOR SHARE;
+    END IF;
+    IF NOT FOUND THEN RAISE EXCEPTION 'patient_not_found'; END IF;
+    IF v_baseline_date IS NOT NULL AND NEW.visit_date<v_baseline_date THEN
+      RAISE EXCEPTION 'visit_before_baseline';
+    END IF;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER zz_registry_version BEFORE INSERT OR UPDATE ON public.patients_baseline FOR EACH ROW EXECUTE FUNCTION registry_private.v13_touch_version();
+CREATE TRIGGER zz_registry_version BEFORE INSERT OR UPDATE ON public.visits_long FOR EACH ROW EXECUTE FUNCTION registry_private.v13_touch_version();
+CREATE TRIGGER zz_registry_version BEFORE INSERT OR UPDATE ON public.labs_long FOR EACH ROW EXECUTE FUNCTION registry_private.v13_touch_version();
+
+CREATE FUNCTION public.insert_registry_lab(
+  p_project_id uuid, p_patient_code text, p_lab_date date, p_lab_test_code text,
+  p_value_raw numeric, p_unit_symbol text, p_measured_at timestamptz DEFAULT NULL,
+  p_lab_id uuid DEFAULT NULL, p_qc_reason text DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_id uuid;
+BEGIN
+  PERFORM public.assert_project_permission(p_project_id,'write');
+  PERFORM 1 FROM public.projects WHERE id=p_project_id FOR UPDATE;
+  PERFORM public.assert_project_permission(p_project_id,'write');
+  PERFORM public.assert_project_write_allowed(p_project_id);
+  IF p_lab_id IS NOT NULL THEN RAISE EXCEPTION 'record_version_required'; END IF;
+  IF length(btrim(p_qc_reason)) > 500 THEN RAISE EXCEPTION 'lab_qc_reason_too_long'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.patients_baseline b
+    WHERE b.project_id=p_project_id AND b.patient_code=p_patient_code) THEN
+    RAISE EXCEPTION 'patient_not_found';
+  END IF;
+  IF p_value_raw IS NULL OR p_value_raw::text IN ('NaN','Infinity','-Infinity') THEN
+    RAISE EXCEPTION 'invalid_lab_value';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.lab_test_unit_map m
+    WHERE m.lab_test_code=p_lab_test_code AND m.unit_symbol=p_unit_symbol) THEN
+    RAISE EXCEPTION 'unit_not_allowed';
+  END IF;
+  INSERT INTO public.labs_long(project_id,patient_code,lab_date,lab_name,lab_value,lab_unit,
+    lab_test_code,value_raw,unit_symbol,measured_at,qc_reason)
+  VALUES(p_project_id,p_patient_code,p_lab_date,p_lab_test_code,p_value_raw,p_unit_symbol,
+    p_lab_test_code,p_value_raw,p_unit_symbol,p_measured_at,nullif(btrim(p_qc_reason),'')) RETURNING id INTO v_id;
+  RETURN v_id;
+END $$;
+REVOKE ALL ON FUNCTION public.insert_registry_lab(uuid,text,date,text,numeric,text,timestamptz,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.insert_registry_lab(uuid,text,date,text,numeric,text,timestamptz,uuid,text) TO authenticated;
+CREATE OR REPLACE FUNCTION public.upsert_lab_record(
+  p_project_id uuid, p_patient_code text, p_lab_date date, p_lab_test_code text,
+  p_value_raw numeric, p_unit_symbol text, p_measured_at timestamptz DEFAULT NULL,
+  p_lab_id uuid DEFAULT NULL
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  -- A legacy client splits its insert and reason across two requests. Fail before either write.
+  IF p_lab_id IS NOT NULL THEN RAISE EXCEPTION 'record_version_required'; END IF;
+  RAISE EXCEPTION '请刷新科研工作台后重新录入，本次化验未保存。' USING DETAIL='registry_client_refresh_required';
+END $$;
+
+CREATE OR REPLACE FUNCTION public.correct_registry_record(p_project_id uuid,p_table text,p_record_id uuid,p_changes jsonb,p_reason text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE kind text; before_row jsonb; after_row jsonb; assignments text; changes jsonb := p_changes; old_reason text; k text;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'authentication_required'; END IF;
+  PERFORM public.assert_project_permission(p_project_id,'write');
+  PERFORM 1 FROM public.projects WHERE id=p_project_id FOR UPDATE;
+  PERFORM public.assert_project_permission(p_project_id,'write');
+  PERFORM public.assert_project_write_allowed(p_project_id);
+  IF p_reason IS NULL OR length(btrim(p_reason)) NOT BETWEEN 3 AND 500 THEN RAISE EXCEPTION 'correction_reason_required'; END IF;
+  kind := CASE p_table WHEN 'patients_baseline' THEN 'baseline' WHEN 'visits_long' THEN 'visits' WHEN 'labs_long' THEN 'labs' END;
+  IF kind IS NULL THEN RAISE EXCEPTION 'unsupported_record_type'; END IF;
+  -- A stale unversioned client must not overwrite a newer correction.
+  IF jsonb_typeof(p_changes) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(p_changes->'expected_updated_at') IS DISTINCT FROM 'string'
+    OR NOT (p_changes ? 'changes')
+    OR (p_changes - 'changes' - 'expected_updated_at') <> '{}'::jsonb
+    THEN RAISE EXCEPTION 'record_version_required'; END IF;
+  changes := p_changes->'changes';
+  IF jsonb_typeof(changes) IS DISTINCT FROM 'object' OR changes='{}'::jsonb THEN RAISE EXCEPTION 'correction_changes_required'; END IF;
+  IF changes ? 'patient_code' THEN RAISE EXCEPTION 'patient_identity_is_immutable'; END IF;
+  PERFORM public._registry_validate_input(kind,changes);
+  IF kind = 'baseline' THEN
+    SELECT s.key INTO k FROM unnest(ARRAY['consent_status','followup_status','consent_date','consent_version',
+      'followup_status_date']) WITH ORDINALITY AS s(key,n) WHERE changes ? s.key ORDER BY s.n LIMIT 1;
+    IF k IS NOT NULL THEN
+      RAISE EXCEPTION 'study_status_requires_dedicated_action: %',k
+        USING HINT='研究状态（知情同意、随访状态及其日期、同意书版本）请在该患者的“研究状态”中修改，不能通过更正修改。';
+    END IF;
+  END IF;
+  EXECUTE format('SELECT to_jsonb(t) FROM public.%I t WHERE id=$1 AND project_id=$2 FOR UPDATE',p_table)
+    INTO before_row USING p_record_id,p_project_id;
+  IF before_row IS NULL THEN RAISE EXCEPTION 'record_not_found'; END IF;
+  -- Compare inside the existing row lock; retain full PostgreSQL precision and UTC offset.
+  PERFORM registry_private.v13_record_version(p_changes->'expected_updated_at',before_row->>'updated_at');
+  IF kind = 'baseline' AND changes ? 'baseline_date' AND changes->>'baseline_date' IS NULL THEN RAISE EXCEPTION 'baseline_date_required'; END IF;
+  IF kind = 'baseline' AND changes ? 'baseline_date' AND EXISTS (
+    SELECT 1 FROM public.visits_long WHERE project_id=p_project_id AND patient_code=before_row->>'patient_code'
+      AND visit_date < (changes->>'baseline_date')::date
+  ) THEN RAISE EXCEPTION 'baseline_date_after_existing_visit'; END IF;
+  IF kind = 'labs' THEN
+    PERFORM registry_private.check_clinical_row('labs',before_row || changes);
+  END IF;
+  IF kind = 'visits' THEN
+    IF changes ? 'egfr' THEN
+      changes := changes || jsonb_build_object('egfr_formula_version',CASE WHEN changes->>'egfr' IS NULL THEN NULL ELSE 'manual' END);
+    END IF;
+    IF changes ? 'visit_date' AND changes->>'visit_date' IS NULL THEN RAISE EXCEPTION 'visit_date_required'; END IF;
+    PERFORM public._registry_validate_visit_payload(p_project_id,before_row || changes,p_record_id);
+  END IF;
+  old_reason := current_setting('app.registry_change_reason',true);
+  PERFORM set_config('app.registry_change_reason',btrim(p_reason),true);
+  changes := changes || jsonb_build_object('qc_reason',btrim(p_reason));
+  SELECT string_agg(format('%I=(jsonb_populate_record(NULL::public.%I,$1)).%I',key,p_table,key),',' ORDER BY key)
+    INTO assignments FROM jsonb_object_keys(changes) AS keys(key);
+  EXECUTE format('UPDATE public.%I SET %s WHERE id=$2 AND project_id=$3',p_table,assignments)
+    USING changes,p_record_id,p_project_id;
+  EXECUTE format('SELECT to_jsonb(t) FROM public.%I t WHERE id=$1 AND project_id=$2',p_table)
+    INTO after_row USING p_record_id,p_project_id;
+  PERFORM set_config('app.registry_change_reason',coalesce(old_reason,''),true);
+  RETURN jsonb_build_object('record',after_row,'changed',before_row IS DISTINCT FROM after_row);
+END $$;
+
+CREATE OR REPLACE FUNCTION public.import_registry_rows(p_project_id uuid,p_kind text,p_rows jsonb,p_batch_id uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r jsonb; clean jsonb; old_row jsonb; previous public.registry_import_batches%ROWTYPE;
+  payload_hash text; row_hash text; tbl text; cols text; exprs text; assignments text; rec_id uuid;
+  added int := 0; changed int := 0; skipped int := 0; row_no int := 0; result jsonb; old_reason text; k text;
+  record_table text; expected jsonb;
+  study_keys text[] := ARRAY['consent_status','followup_status','consent_date','consent_version','followup_status_date'];
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'authentication_required'; END IF;
+  PERFORM public.assert_project_permission(p_project_id,'write');
+  PERFORM 1 FROM public.projects WHERE id=p_project_id FOR UPDATE;
+  PERFORM public.assert_project_permission(p_project_id,'write');
+  PERFORM public.assert_project_write_allowed(p_project_id);
+  IF p_kind IS NULL OR p_kind NOT IN ('baseline','visits','labs','meds','events','biopsies','fields','imaging') OR p_batch_id IS NULL THEN RAISE EXCEPTION 'invalid_import_request'; END IF;
+  IF jsonb_typeof(p_rows) IS DISTINCT FROM 'array' OR jsonb_array_length(p_rows) NOT BETWEEN 1 AND 500 THEN
+    RAISE EXCEPTION 'import_requires_1_to_500_rows';
+  END IF;
+  IF p_kind='baseline' AND EXISTS (
+    SELECT 1 FROM jsonb_array_elements(p_rows) AS batch_rows(value) GROUP BY batch_rows.value->>'patient_code' HAVING count(*)>1
+  ) THEN RAISE EXCEPTION 'duplicate_patient_code_in_batch'
+    USING HINT='同一基线批次每位患者只能出现一行，请先核对重复编号。'; END IF;
+  payload_hash := encode(sha256(convert_to(p_kind || ':' || p_rows::text,'UTF8')),'hex');
+  SELECT * INTO previous FROM public.registry_import_batches WHERE project_id=p_project_id AND batch_id=p_batch_id;
+  IF FOUND THEN
+    IF previous.content_sha256 <> payload_hash OR previous.kind <> p_kind THEN RAISE EXCEPTION 'batch_id_content_conflict'; END IF;
+    RETURN previous.result || jsonb_build_object('replayed',true);
+  END IF;
+  tbl := CASE p_kind WHEN 'baseline' THEN 'patients_baseline' ELSE 'visits_long' END;
+  old_reason := current_setting('app.registry_change_reason',true);
+  PERFORM set_config('app.registry_change_reason','CSV导入批次 ' || p_batch_id::text,true);
+  FOR r IN SELECT value FROM jsonb_array_elements(p_rows) LOOP
+    row_no := row_no+1;
+    IF jsonb_typeof(r) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'row_%_must_be_object',row_no; END IF;
+    IF p_kind = 'fields' THEN
+      IF registry_private.import_field_row(p_project_id,r,row_no,p_batch_id) = 'inserted' THEN
+        added := added+1;
+      ELSE
+        skipped := skipped+1;
+      END IF;
+      CONTINUE;
+    END IF;
+    IF p_kind IN ('labs','meds','events','biopsies','imaging') THEN
+      IF registry_private.import_clinical_row(p_project_id,p_kind,r,row_no,p_batch_id) = 'inserted' THEN
+        added := added+1;
+      ELSE
+        skipped := skipped+1;
+      END IF;
+      CONTINUE;
+    END IF;
+    IF r ? 'project_id' AND r->>'project_id' IS DISTINCT FROM p_project_id::text THEN RAISE EXCEPTION 'row_%_project_mismatch',row_no; END IF;
+    r := r - 'project_id';
+    -- The frozen version belongs to the preview, not to the CSV or any clinical column.
+    expected := NULL;
+    IF p_kind='baseline' THEN
+      expected := r->'expected_updated_at';
+      r := r - 'expected_updated_at';
+    END IF;
+    -- Reject unknown headers even if their cell is empty. Blank cells preserve existing values.
+    FOR k IN SELECT jsonb_object_keys(r) LOOP
+      IF NOT k = ANY(public._registry_input_columns(p_kind)) THEN RAISE EXCEPTION 'unsupported_column: %',k; END IF;
+    END LOOP;
+    SELECT coalesce(jsonb_object_agg(key,value),'{}'::jsonb) INTO clean
+      FROM jsonb_each(r) WHERE value <> 'null'::jsonb AND value <> '""'::jsonb;
+    PERFORM public._registry_validate_input(p_kind,clean);
+    IF coalesce(clean->>'patient_code','') = '' THEN RAISE EXCEPTION 'row_%_patient_code_required',row_no; END IF;
+    rec_id := NULL; old_row := NULL;
+    IF p_kind = 'baseline' THEN
+      SELECT id,to_jsonb(b) INTO rec_id,old_row FROM public.patients_baseline b
+        WHERE project_id=p_project_id AND patient_code=clean->>'patient_code' FOR UPDATE;
+      IF rec_id IS NULL AND expected IS NOT NULL THEN RAISE EXCEPTION 'stale_registry_record'; END IF;
+      IF rec_id IS NULL AND coalesce(clean->>'baseline_date','') = '' THEN RAISE EXCEPTION 'row_%_baseline_date_required',row_no; END IF;
+      IF rec_id IS NULL THEN
+        k := CASE WHEN clean->>'consent_status' IN ('declined','withdrawn') THEN 'consent_status'
+          WHEN clean->>'followup_status' IN ('withdrawn','deceased') THEN 'followup_status' END;
+        IF k IS NOT NULL THEN
+          RAISE EXCEPTION 'row_%_study_status_requires_dedicated_action: %',row_no,k
+            USING HINT='新患者不能通过导入直接登记为拒绝/撤回同意、退出研究或死亡。请先导入或建立患者，再在该患者的“研究状态”中登记并填写原因；本批次未写入。';
+        END IF;
+      END IF;
+      IF rec_id IS NOT NULL THEN
+        IF clean ? 'baseline_date' AND EXISTS (
+          SELECT 1 FROM public.visits_long WHERE project_id=p_project_id AND patient_code=clean->>'patient_code'
+            AND visit_date < (clean->>'baseline_date')::date
+        ) THEN RAISE EXCEPTION 'row_%_baseline_date_after_existing_visit',row_no; END IF;
+        clean := (SELECT jsonb_object_agg(key,(to_jsonb(jsonb_populate_record(NULL::public.patients_baseline,clean)))->key)
+                  FROM jsonb_object_keys(clean) AS keys(key));
+        SELECT s.key INTO k FROM unnest(study_keys) WITH ORDINALITY AS s(key,n)
+          WHERE clean ? s.key AND clean->s.key IS DISTINCT FROM old_row->s.key ORDER BY s.n LIMIT 1;
+        IF k IS NOT NULL AND (old_row->>'consent_status' IN ('declined','withdrawn')
+            OR old_row->>'followup_status' IN ('withdrawn','deceased')
+            OR (old_row || clean)->>'consent_status' IN ('declined','withdrawn')
+            OR (old_row || clean)->>'followup_status' IN ('withdrawn','deceased')) THEN
+          RAISE EXCEPTION 'row_%_study_status_requires_dedicated_action: %',row_no,k
+            USING HINT='登记或撤销拒绝/撤回同意、退出研究、死亡，以及修改已退出患者的研究状态，只能在该患者的“研究状态”中操作并填写原因；本批次未写入。';
+        END IF;
+        IF old_row @> clean THEN skipped := skipped+1; CONTINUE; END IF;
+        PERFORM registry_private.v13_record_version(expected,old_row->>'updated_at');
+        SELECT string_agg(format('%I=(jsonb_populate_record(NULL::public.patients_baseline,$1)).%I',key,key),',' ORDER BY key)
+          INTO assignments FROM jsonb_object_keys(clean) AS keys(key) WHERE key <> 'patient_code';
+        EXECUTE format('UPDATE public.patients_baseline SET %s WHERE id=$2 AND project_id=$3',assignments)
+          USING clean,rec_id,p_project_id;
+        changed := changed+1;
+        CONTINUE;
+      END IF;
+    ELSE
+      IF coalesce(clean->>'visit_date','') = '' THEN RAISE EXCEPTION 'row_%_visit_date_required',row_no; END IF;
+      IF NOT clean ?| ARRAY['sbp','dbp','scr_umol_l','upcr','egfr'] THEN RAISE EXCEPTION 'row_%_core_measurement_required',row_no; END IF;
+      IF NOT EXISTS(SELECT 1 FROM public.patients_baseline WHERE project_id=p_project_id AND patient_code=clean->>'patient_code') THEN
+        RAISE EXCEPTION 'row_%_patient_not_registered',row_no;
+      END IF;
+      PERFORM public._registry_validate_visit_payload(p_project_id,clean);
+      clean := (SELECT jsonb_object_agg(key,(to_jsonb(jsonb_populate_record(NULL::public.visits_long,clean)))->key)
+                FROM jsonb_object_keys(clean) AS keys(key));
+      row_hash := encode(sha256(convert_to(clean::text,'UTF8')),'hex');
+      SELECT record_id INTO rec_id FROM public.registry_import_records
+        WHERE project_id=p_project_id AND kind=p_kind AND content_sha256=row_hash LIMIT 1;
+      IF rec_id IS NOT NULL THEN
+        IF NOT EXISTS(SELECT 1 FROM public.visits_long WHERE id=rec_id AND project_id=p_project_id) THEN
+          RAISE EXCEPTION 'row_%_previously_imported_record_deleted_requires_review',row_no
+            USING HINT='同样内容曾经导入，但该记录之后被删除；请先核实是否应重新录入。本批次未写入。';
+        END IF;
+        IF NOT EXISTS(SELECT 1 FROM public.visits_long v WHERE id=rec_id AND project_id=p_project_id AND to_jsonb(v) @> clean) THEN
+          RAISE EXCEPTION 'row_%_record_changed_since_import',row_no
+            USING HINT = '记录已在导入后更正，请核对当前记录；不会覆盖更正或默默跳过差异。';
+        END IF;
+        INSERT INTO public.registry_import_records(project_id,kind,content_sha256,record_id,batch_id,action)
+          VALUES(p_project_id,p_kind,row_hash,rec_id,p_batch_id,'matched') ON CONFLICT DO NOTHING;
+        skipped := skipped+1; CONTINUE;
+      END IF;
+      SELECT id INTO rec_id FROM public.visits_long v WHERE project_id=p_project_id
+        AND patient_code=clean->>'patient_code' AND visit_date=(clean->>'visit_date')::date
+        AND to_jsonb(v) @> clean ORDER BY id LIMIT 1;
+      IF rec_id IS NOT NULL THEN
+        INSERT INTO public.registry_import_records(project_id,kind,content_sha256,record_id,batch_id,action)
+          VALUES(p_project_id,p_kind,row_hash,rec_id,p_batch_id,'matched');
+        skipped := skipped+1; CONTINUE;
+      END IF;
+      IF EXISTS(SELECT 1 FROM public.visits_long WHERE project_id=p_project_id
+        AND patient_code=clean->>'patient_code' AND visit_date=(clean->>'visit_date')::date) THEN
+        RAISE EXCEPTION 'row_%_same_day_record_conflict',row_no
+          USING HINT = '同一患者同日已有不同数据，请先在记录纠错中核实；本批次未写入。';
+      END IF;
+      IF clean ? 'egfr' THEN clean := clean || jsonb_build_object('egfr_formula_version','manual'); END IF;
+    END IF;
+    clean := clean || jsonb_build_object('project_id',p_project_id,'created_by',auth.uid());
+    SELECT string_agg(format('%I',key),',' ORDER BY key),
+           string_agg(format('(jsonb_populate_record(NULL::public.%I,$1)).%I',tbl,key),',' ORDER BY key)
+      INTO cols,exprs FROM jsonb_object_keys(clean) AS keys(key);
+    EXECUTE format('INSERT INTO public.%I(%s) SELECT %s RETURNING id',tbl,cols,exprs) INTO rec_id USING clean;
+    IF p_kind = 'visits' THEN
+      INSERT INTO public.registry_import_records(project_id,kind,content_sha256,record_id,batch_id,action)
+        VALUES(p_project_id,p_kind,row_hash,rec_id,p_batch_id,'inserted');
+    END IF;
+    added := added+1;
+  END LOOP;
+  -- Whole-row digest of every record this batch inserted, taken once all rows are in;
+  -- undo_import_batch deletes only records still matching it.
+  IF p_kind <> 'baseline' THEN
+    record_table := CASE p_kind WHEN 'visits' THEN 'visits_long' WHEN 'labs' THEN 'labs_long'
+      WHEN 'meds' THEN 'meds_long' WHEN 'biopsies' THEN 'biopsies_long' WHEN 'fields' THEN 'patient_field_values'
+      WHEN 'imaging' THEN 'imaging_long' ELSE 'events_long' END;
+    UPDATE public.registry_import_records ir SET record_sha256=registry_private.import_record_digest(record_table,ir.record_id)
+      WHERE ir.project_id=p_project_id AND ir.kind=p_kind AND ir.batch_id=p_batch_id AND ir.action='inserted';
+  END IF;
+  result := jsonb_build_object('inserted',added,'updated',changed,'skipped',skipped,'total',row_no,'replayed',false);
+  INSERT INTO public.registry_import_batches(project_id,batch_id,kind,content_sha256,actor_id,result,undo_tracked)
+    VALUES(p_project_id,p_batch_id,p_kind,payload_hash,auth.uid(),result,p_kind <> 'baseline');
+  PERFORM set_config('app.registry_change_reason',coalesce(old_reason,''),true);
+  RETURN result;
+END $$;
+
+INSERT INTO public.registry_schema_versions(version) VALUES('0050_registry_versioned_corrections');
+COMMIT;

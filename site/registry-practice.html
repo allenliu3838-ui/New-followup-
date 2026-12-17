@@ -298,14 +298,14 @@ html,body,#component{overflow-anchor:none}html{scroll-padding-top:74px}#workspac
 @media(max-width:660px){.flow{gap:4px;margin-bottom:19px}.flow span{flex-direction:column;gap:4px;font-size:12px;padding:8px 1px}.flow b{font-size:12px;width:21px;height:21px}.models{grid-template-columns:1fr}.models button{min-height:0;gap:9px}.models button.box{margin-bottom:0!important}.models b{font-size:16px}#start{padding-top:18px}#start .box h2{font-size:19px}.dlist>div,.dlist>label{grid-template-columns:1fr 1fr;font-size:13px}.dlist small{font-size:12px}.formgrid{gap:12px}.formgrid select{padding:10px 6px;font-size:15px}.formgrid label{min-width:0}.formgrid small{font-size:11px}.inline{gap:8px}#start .inline button{padding:9px 11px}#review .pair{margin:12px 0 6px}.goback{padding-top:0}}
 @media(max-width:360px){.flow span{font-size:11px}.formgrid label{font-size:12px}#start .inline button{font-size:13px}#start .box h2{font-size:17px}}
 @media(max-width:720px){.wide-table thead{position:absolute;clip-path:inset(100%);width:1px;overflow:hidden}.wide-table table,.wide-table tbody,.wide-table tr{display:block;width:100%}.wide-table tr{margin:12px 0;border:1px solid var(--border);border-radius:11px;overflow:hidden;background:white}.wide-table td{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 13px;white-space:normal;text-align:right;font-weight:550}.wide-table td:before{content:attr(data-column);font-size:12px;text-align:left;color:var(--muted);font-weight:500}.wide-table td:first-child{background:#edf5ff}.wide-table td:last-child{border-bottom:none}.wide-table .plain{min-height:30px}.wide-table .rowlink{margin:0;padding:0}.formgrid label{overflow-wrap:anywhere}}
-</style></head>
+</style><style>.top a.outline,#backHome,#openDesk{text-decoration:none;display:inline-flex;align-items:center;min-height:42px;padding:8px 13px;border-radius:10px}#returnStudy[hidden],#backHome[hidden],#openDesk[hidden]{display:none}.top a.outline{color:#144371;font-weight:600}.hrow,.hrow .inline{flex-wrap:wrap}#workspaceNav a{font-weight:600}</style></head>
 <body>
-<header class="top"><div class="shell hrow"><a href="#home" class="brand" aria-label="肾域科研首页"><img src="/assets/kidneysphere-ai.png" alt="肾域·科研" width="64" height="64" decoding="async"><div>
+<header class="top"><div class="shell hrow"><a href="/" class="brand" aria-label="肾域科研首页"><img src="/assets/kidneysphere-ai.png" alt="肾域·科研" width="64" height="64" decoding="async"><div>
           <h1 class="brand-title">肾域·科研</h1>
           <div class="brand-sub">KidneySphere Research</div>
         </div></a>
-<nav id="publicNav"><a href="#home">科研登记</a><a href="#directions">研究合作</a><a href="#plans">试用方案</a><a href="#help">使用帮助</a></nav>
-<div class="inline"><span class="sim"><i></i>离线模拟</span><button class="outline" data-page="overviewSection" id="openDesk">模拟工作台 <i data-icon="arrow"></i></button><button class="light" data-page="home" id="backHome" hidden>返回首页</button></div></div></header>
+<nav id="publicNav"><a href="/">科研登记</a><a href="#directions">研究合作</a><a href="#plans">试用方案</a><a href="#help">使用帮助</a></nav>
+<div class="inline"><span class="sim"><i></i>模拟练习</span><a class="outline" href="/registry-workshop.html" target="_blank" rel="noopener">模拟工作台</a><button class="outline" data-page="overviewSection" id="openDesk">血透冲突专项</button><button type="button" id="returnStudy" class="outline" data-page="start" hidden>返回我的练习</button><a class="light" href="/" id="backHome" hidden>平台首页</a></div></div></header>
 <noscript>请用浏览器打开本地 HTML 文件并允许 JavaScript 运行。所有资料均为虚构。</noscript>
 <div id="landing">
 <main id="home" class="shell">
@@ -343,8 +343,8 @@ html,body,#component{overflow-anchor:none}html{scroll-padding-top:74px}#workspac
 <p>4　到导出与快照保存结果。撤回修订并再次复算，可以和刚才的快照对照。</p>
 <button class="primary" data-page="overviewSection">打开质控样例 <i data-icon="arrow"></i></button></section>
 <section class="box"><h2>这版能做什么？</h2><p>仅用预设规则处理两中心汇总的虚构样本。模拟询证不发消息，工作台不读写正式项目，也没有连接大模型。刷新或关闭页面将清除本次操作及页内快照。已下载文件会保留。</p><p>本次演示聚焦数据核对和分析准备。账号注册、订阅、权限管理、患者新增与批量导入沿用原系统，本页不开放这些操作。项目数据与患者复诊资料分开。</p></section></main></div>
-<main id="appCard" class="shell" hidden><nav id="workspaceNav" aria-label="工作台导航"><strong id="currentProjectLabel">科研工作台</strong><a href="#overviewSection">项目概览</a><a href="#boardSection">随访看板</a><a href="#issuePanel">数据质控</a><a href="#assistantPanel"><i data-icon="spark"></i>科研智能助手</a><a href="#auditPanel">修改记录</a><a href="#exportSection">导出与快照</a></nav>
-<div class="deskbar"><div><span class="faint">模拟项目　/　SIM-REG-HD-01</span><h1>血液透析随访研究</h1></div><div class="inline"><span id="stage" class="label" role="status">正在读取样例</span><button class="outline" id="restart"><i data-icon="reset"></i> 重置</button></div></div>
+<main id="appCard" class="shell" hidden><nav id="workspaceNav" aria-label="工作台导航"><strong id="currentProjectLabel">血透专项练习</strong><a href="#overviewSection">项目概览</a><a href="#boardSection">随访看板</a><a href="#issuePanel">数据质控</a><a href="#assistantPanel"><i data-icon="spark"></i>科研智能助手</a><a href="#auditPanel">修改记录</a><a href="#exportSection">导出与快照</a></nav>
+<div class="deskbar"><div><span class="faint">模拟练习 · 血透冲突专项　/　SIM-REG-HD-01</span><h1>血液透析随访研究</h1></div><div class="inline"><span id="stage" class="label" role="status">正在读取样例</span><button class="outline" id="restart"><i data-icon="reset"></i> 重置</button></div></div>
 <div id="wait" class="box" role="status">正在读取内置的虚构记录…</div>
 <div id="work" hidden>
 <section id="overviewSection" class="ws-section" hidden><div id="projectOverview"></div></section><section id="boardSection" class="ws-section" hidden><div class="box"><div class="line"><h2 id="boardHeading">随访看板</h2><div class="inline"><select id="center" aria-label="按模拟中心筛选"><option value="all">全部中心</option><option value="A">A 中心</option><option value="B">B 中心</option></select><label><input type="checkbox" id="pending"> 仅看待核对</label></div></div><div id="rows"></div></div></section><section id="issuePanel" class="ws-section" hidden><div class="line"><h2 id="issueHeading">数据质控问题</h2><button class="primary" data-page="assistantPanel">打开科研助手 <i data-icon="arrow"></i></button></div><div id="issueSummary"></div><div id="issueList"></div></section><section id="assistantPanel" class="ws-section" hidden><div class="line barhelp"><div id="assistantNote" role="status"></div><button class="outline" data-page="exportSection">导出与快照 <i data-icon="arrow"></i></button></div><div id="review"></div><iframe hidden title="科研智能助手 · 数据质控" id="component" sandbox="allow-scripts allow-downloads"></iframe><div class="inline goback"><button class="outline" data-page="overviewSection">返回项目概览</button><button class="light" data-page="auditPanel">查看修改记录</button></div></section><section id="auditPanel" class="ws-section" hidden><div id="auditList"></div></section><section id="exportSection" class="ws-section" hidden><div id="exports"></div></section>
@@ -366,9 +366,9 @@ const marker=(t,cls='')=>`<span class="label ${cls}">${t}</span>`;
 const linkRows=rows=>rows.map(n=>`<button class="rowlink" data-src="${n}">第 ${n} 行</button>`).join(' ');
 function route(to){
  if(!routes.includes(to)&&!sections.some(s=>s.id===to))to='home';
- screen=to;const pub=routes.includes(to);
+ screen=to;const pub=routes.includes(to);if(to==='home'){location.replace('/');return}
  $('landing').hidden=$('publicNav').hidden=$('openDesk').hidden=!pub;
- $('appCard').hidden=$('backHome').hidden=pub;
+ $('appCard').hidden=$('returnStudy').hidden=$('backHome').hidden=pub;
  for(let id of routes)$(id).hidden=id!==to;
  for(let s of sections)s.hidden=s.id!==to;
  document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+to)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
@@ -508,7 +508,7 @@ document.addEventListener('click',e=>{
  if(b.id==='makePlan')download('科研试点沟通清单.txt','肾域·科研　试点沟通清单\n\n1. 研究目标与我方希望解决的问题\n2. 拟合作中心数量、预估队列规模及随访频次\n3. 数据形式、字段字典和虚构样表\n4. 希望获得的结果与交付时间\n5. 研究授权、伦理与可用数据边界，分别与本机构确认\n6. 试点验收建议：能否追到原值、重算并复现同版结果？\n\n合作咨询　china@kidneysphere.com\n初步沟通请勿附上患者记录。本文件不会自动提交。','text/plain');
  if(b.id==='clear'){$('term').value=$('category').value='';catalogue()}
 });
-pick=0;route(location.hash.slice(1)||'home');
+pick=0;route(location.hash.slice(1)||'start');
 
 const models=[
  {key:'HD',name:'血液透析随访',question:'超滤量记录完整吗？',main:'超滤量',unit:'L',vals:['0','1.5','2.5','3','4','未记录'],extra:'透析时长',eu:'min',ev:['180','210','240']},
@@ -544,7 +544,7 @@ function wizard(){
  <p>空模板只有列名。要带走本次填写的内容，请下载模拟数据或汇总报告。</p><div class="inline"><button class="primary" data-take="empty">下载练习空表</button><button class="outline" data-take="dict">字段说明</button><button class="outline" data-take="filled">模拟数据</button><button class="outline" data-take="report">汇总报告</button></div></section>
  <div class="box line"><div><b>如果两张表上的数字不一致怎么办？</b><small style="display:block">用另一份多中心血透样例练习核查冲突。您的练习数据保持独立。</small></div>${goBtn('overviewSection','练习进阶质控')}</div>`;
  $('start').innerHTML=lead+inner+`<p class="note">练习记录仅在本页保留，刷新前请先下载。练习表不能直接导入工作台。正式登记请使用工作台提供的原表头及单位。</p><p class="note" id="toRegistry">准备好后，<a rel="noopener noreferrer" target="_blank" href="/staff#selfResearch">打开正式工作台 ↗</a>。练习记录不会带入正式项目。</p>`;
- $('openDesk').textContent='模拟工作台';
+ $('openDesk').textContent='血透冲突专项';
  const jump=$('myStudy');jump.firstChild.textContent=step?'继续我的研究 ':'开始我的研究 ';
 }
 function saveVisit(){
