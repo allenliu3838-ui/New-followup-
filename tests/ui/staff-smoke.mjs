@@ -68,7 +68,7 @@ const TOKENS = [
   tokenRow(4, { used_at: tsOffset(-3) }),
 ];
 const NEW_TOKEN = 'a1b2c3d4e5f60718293a4b5c6d7e8f90';
-const LAST_VISIT = { id: '40000000-0000-4000-8000-000000000001', project_id: PROJECT.id, patient_code: 'P001', visit_date: dayOffset(-160), sbp: 128, dbp: 82, scr_umol_l: 101, upcr: 520, egfr: 72, notes: null, submitted_via_token_id: null };
+const LAST_VISIT = { id: '40000000-0000-4000-8000-000000000001', project_id: PROJECT.id, patient_code: 'P001', visit_date: dayOffset(-160), sbp: 128, dbp: 82, scr_umol_l: 101, upcr: 520, egfr: 72, notes: null, submitted_via_token_id: null, updated_at: '2026-06-01T08:00:00.000001+00:00', updated_by: '00000000-0000-4000-8000-0000000000a1' };
 const STUDY_STATUS = { id: '20000000-0000-4000-8000-000000000006', patient_code: 'P006', consent_status: 'unconfirmed', consent_date: null, consent_version: null, followup_status: 'active', followup_status_date: null };
 const BASELINES = {
   P006: STUDY_STATUS,
@@ -158,6 +158,9 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
   const tokens = data.tokens.map(t => ({ ...t }));
   const inquiries = (data.inquiries || []).map(r => ({ ...r }));
   const biopsies = [];          // 肾活检记录（工作台直接写表）
+  const visitRows = data.visits.map(v => ({ ...v })); // 随访记录（更正会改写；测试可模拟其他成员的修改）
+  // 基线记录带版本（updated_at），供导入预览锁定版本；测试可模拟预览后其他成员的修改。
+  const baselineRows = Object.values(data.baselines || {}).map(b => ({ updated_at: '2026-05-01T08:00:00.000001+00:00', ...b }));
   const imaging = [];           // 影像记录（工作台直接写表；TKV 由数据库计算）
   let newTokenCount = 0;
   // 冻结数据版本：按请求编号幂等（同一请求重试返回同一版本），内容与 SHA-256 一并保存，供“下载分析包”重新读取。
@@ -197,9 +200,12 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
         return rows;
       }
       case 'patient_tokens': return tokens.filter(t => t.project_id === f.project_id && (!f.patient_code || t.patient_code === f.patient_code));
-      case 'visits_long': return data.visits.filter(v => v.project_id === f.project_id && (!f.patient_code || v.patient_code === f.patient_code) && (!f.id || v.id === f.id));
+      case 'visits_long': return visitRows.filter(v => v.project_id === f.project_id && (!f.patient_code || v.patient_code === f.patient_code) && (!f.id || v.id === f.id));
       case 'demo_requests': return data.admin ? [...inquiries].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)) : [];
-      case 'patients_baseline': return Object.values(data.baselines).filter(b => (!f.patient_code || b.patient_code === f.patient_code) && (!f.id || b.id === f.id));
+      case 'patients_baseline': {
+        const inCodes = filters(url, 'in').patient_code?.replace(/^\(|\)$/g, '').split(',').map(c => c.replace(/^"|"$/g, ''));
+        return baselineRows.filter(b => (!f.patient_code || b.patient_code === f.patient_code) && (!f.id || b.id === f.id) && (!inCodes || inCodes.includes(b.patient_code)));
+      }
       case 'user_profiles': case 'lab_test_catalog': case 'lab_test_unit_map': case 'project_custom_labs':
       case 'labs_long': case 'meds_long': case 'events_long': case 'variants_long': case 'data_issues': case 'project_fields': case 'patient_field_values':
         return [];
@@ -241,7 +247,13 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
       }
       case 'get_field_audit': return fieldAudit.filter(r => r.record_id === body.p_record_id).map(({ record_id, ...r }) => r);
       case 'set_project_settings': return { followup_interval_days: body.p_settings?.followup_interval_days ?? 90, public_title: PROJECT.public_title, institution_name: PROJECT.institution_name, ethics_approval_no: PROJECT.ethics_approval_no, contact_display: PROJECT.contact_display, changed: true };
-      case 'correct_registry_record': return { record: { id: body.p_record_id, ...body.p_changes }, changed: Object.keys(body.p_changes || {}) };
+      case 'correct_registry_record': {
+        // V13 接口：p_changes = { expected_updated_at, changes }；版本不符时由 rpcErrors 预置 stale_registry_record。
+        const row = visitRows.find(v => v.id === body.p_record_id);
+        const changes = body.p_changes?.changes || {};
+        if (row) Object.assign(row, changes, { updated_at: new Date().toISOString(), updated_by: USER.id });
+        return { record: { ...(row || { id: body.p_record_id }), project_id: PROJECT.id }, changed: Object.keys(changes) };
+      }
       default: unknown.push(`RPC ${name}`); return null;
     }
   }
@@ -335,7 +347,7 @@ function createMock({ access = ACCESS, data = DEFAULT_DATA } = {}) {
     return () => { holds.delete(`${table}:${patientCode}`); release(); };
   }
 
-  return { requests, external, unknown, importReplies, rpcErrors, fieldAudit, exportReplies, served, tokens, inquiries, biopsies, imaging, hold, handle, rpcCalls: name => requests.filter(r => r.path === `/rest/v1/rpc/${name}`) };
+  return { requests, external, unknown, importReplies, rpcErrors, fieldAudit, visitRows, baselineRows, exportReplies, served, tokens, inquiries, biopsies, imaging, hold, handle, rpcCalls: name => requests.filter(r => r.path === `/rest/v1/rpc/${name}`) };
 }
 
 function sessionFor() {
@@ -916,9 +928,45 @@ async function main() {
     assert.equal(mock.rpcCalls('correct_registry_record').length, 0, '前端校验未通过时不提交更正');
     await page.fill('#edit_sbp', '125');
     const readsBeforeCorrection = boardReads(mock).length;
+    // 7b-1. 打开后另一位成员改了舒张压：保存前核对发现，不提交；保留草稿，列出谁改了什么，并可保留修改、其余按现在的记录。
+    const OTHER_EDITOR = '00000000-0000-4000-8000-0000000000b3';
+    const visitRow = mock.visitRows.find(v => v.id === LAST_VISIT.id);
+    const T2 = '2026-06-02T09:30:00.000001+00:00';
+    Object.assign(visitRow, { dbp: 80, updated_at: T2, updated_by: OTHER_EDITOR });
+    mock.fieldAudit.push({ record_id: LAST_VISIT.id, changed_at: T2, field_name: 'dbp', old_value: '82', new_value: '80', changed_by: OTHER_EDITOR, change_reason: '对照门诊记录更正舒张压' });
+    await page.click('#editSave');
+    const conflictBox = page.locator('#editFeedback.fu-conflict');
+    await conflictBox.locator('#editRebase').waitFor();
+    const editConflictText = await text(conflictBox);
+    assert.match(editConflictText, /未保存：你打开后，这条记录已被其他成员或页面修改。/);
+    assert.match(editConflictText, /你的填写仍保留在上方，没有丢失/);
+    assert.match(editConflictText, /最后修改：/);
+    assert.match(editConflictText, /舒张压[^]*82[^]*80[^]*已被修改[^]*未改/, editConflictText);
+    assert.match(editConflictText, /收缩压[^]*128[^]*128[^]*125/, editConflictText);
+    assert.match(editConflictText, /对照门诊记录更正舒张压/, '应列出他人的修改原因');
+    assert.equal(mock.rpcCalls('correct_registry_record').length, 0, '保存前核对发现变化时不提交');
+    assert.equal(await page.inputValue('#edit_sbp'), '125', '冲突时保留草稿');
+    assert.equal(await page.inputValue('#editReason'), '核对原始血压记录', '冲突时保留更正原因');
+    await page.click('#editRebase');
+    assert.equal(await page.inputValue('#edit_dbp'), '80', '未改动的项目换成现在的值，不把他人的修改改回去');
+    assert.equal(await page.inputValue('#edit_sbp'), '125', '改过的项目保留填写');
+    assert.equal(await page.isDisabled('#editSave'), false);
+    // 7b-2. 再次保存时恰好又被修改（数据库报 stale）：同样显示现在的记录；选择以现在的记录为准时重新打开并放弃草稿。
+    mock.rpcErrors.correct_registry_record = { code: 'P0001', message: 'stale_registry_record', details: null, hint: null };
     await page.click('#editSave');
     await eventually(() => mock.rpcCalls('correct_registry_record').length === 1, '没有提交更正');
-    assert.deepEqual(mock.rpcCalls('correct_registry_record')[0].body, { p_project_id: PROJECT.id, p_table: 'visits_long', p_record_id: LAST_VISIT.id, p_changes: { sbp: 125 }, p_reason: '核对原始血压记录' });
+    assert.deepEqual(mock.rpcCalls('correct_registry_record')[0].body, { p_project_id: PROJECT.id, p_table: 'visits_long', p_record_id: LAST_VISIT.id, p_changes: { expected_updated_at: T2, changes: { sbp: 125 } }, p_reason: '核对原始血压记录' }, '按现在的版本核对');
+    Object.assign(visitRow, { notes: '外院复查', updated_at: '2026-06-02T09:31:00.000001+00:00', updated_by: OTHER_EDITOR });
+    await conflictBox.locator('#editUseCurrent').waitFor();
+    assert.match(await text(conflictBox), /保存的同时，这条记录已被其他成员或页面修改/);
+    await page.click('#editUseCurrent');
+    await eventually(async () => (await page.inputValue('#edit_notes').catch(() => '')) === '外院复查', '应按现在的记录重新打开');
+    assert.equal(await page.inputValue('#edit_sbp'), '128', '以现在的记录为准时放弃草稿');
+    await page.fill('#edit_sbp', '125');
+    await page.fill('#editReason', '核对原始血压记录');
+    await page.click('#editSave');
+    await eventually(() => mock.rpcCalls('correct_registry_record').length === 2, '重新打开后没有提交更正');
+    assert.deepEqual(mock.rpcCalls('correct_registry_record')[1].body.p_changes, { expected_updated_at: '2026-06-02T09:31:00.000001+00:00', changes: { sbp: 125 } });
     await page.locator('[data-registry-modal="editor"]').waitFor({ state: 'detached' });
     await eventually(() => boardReads(mock).length > readsBeforeCorrection, '更正后应刷新该患者');
     assert.ok(boardReads(mock).slice(readsBeforeCorrection).every(r => r.params.get('patient_code') === 'eq.P001'), '更正后只刷新该患者一行');
@@ -952,6 +1000,24 @@ async function main() {
     assert.equal(csvRetry.p_batch_id, csvFailed.p_batch_id, 'CSV 导入重试沿用同一批次编号');
     assert.equal(csvRetry.p_kind, 'visits');
     assert.deepEqual(csvRetry.p_rows, [{ patient_code: 'P001', visit_date: today, sbp: 128, dbp: 78 }, { patient_code: 'P002', visit_date: today, scr_umol_l: 92, upcr: 45000, notes: '外院复查' }]);
+
+    // 7c-2. 基线导入：预览时锁定既有基线的版本；预览后有人改了 P006，整批不写入，并列出是哪位患者。
+    await page.selectOption('#importType', 'baseline');
+    await page.setInputFiles('#importFile', { name: 'baseline.csv', mimeType: 'text/csv', buffer: Buffer.from(['patient_code,birth_year', 'P003,1980', 'P006,1975'].join('\n')) });
+    await eventually(async () => (await text(page.locator('#importSummary')))?.includes('已锁定 2 条既有基线的版本'), '基线导入预览应锁定既有基线的版本');
+    const p006 = mock.baselineRows.find(b => b.patient_code === 'P006');
+    p006.updated_at = '2026-06-03T10:00:00.000001+00:00';
+    await page.check('#importUnitsConfirm');
+    mock.importReplies.push({ postgrestError: { code: 'P0001', message: 'stale_registry_record', details: null, hint: null } });
+    const importsBeforeBaseline = mock.rpcCalls('import_registry_rows').length;
+    await page.click('#btnConfirmImport');
+    await eventually(async () => (await text(page.locator('#importProgress')))?.includes('未导入'), '基线已变化时应提示未导入');
+    assert.equal(mock.rpcCalls('import_registry_rows').length, importsBeforeBaseline + 1);
+    const lockedRows = mock.rpcCalls('import_registry_rows').at(-1).body.p_rows;
+    assert.deepEqual(lockedRows.map(r => [r.patient_code, r.expected_updated_at]), [['P003', '2026-05-01T08:00:00.000001+00:00'], ['P006', '2026-05-01T08:00:00.000001+00:00']], '提交预览时锁定的版本');
+    const staleText = await text(page.locator('#importProgress'));
+    assert.match(staleText, /1 位患者的基线已被其他成员或页面修改或删除：P006。本批没有写入任何一行/, staleText);
+    assert.ok(!staleText.includes('P003'), '未被修改的患者不列出');
 
     // 7d. 导出：点击后先说明项目、数据范围和“会新增冻结版本”，取消不写入；确认一次只新增一个版本并显示编号与结果；
     //     列表中的“下载分析包”只读取已有版本，不新增；“冻结（不下载）”和账户设置里的导出同样先确认。

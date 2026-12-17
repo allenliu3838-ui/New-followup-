@@ -2806,7 +2806,8 @@ async function openRecordEditor(table,id,fromAssistant=null){
   if(!EDIT_FIELDS[table]||!selectedProject)return;const op=captureContext();
   if(busyButtons.size)return toast('请先完成当前保存或导出');
   try{
-    const {data:record,error}=await sb.from(table).select('*').eq('project_id',op.project.id).eq('id',id).single();if(error)throw error;assertContext(op);
+    const {data:loaded,error}=await sb.from(table).select('*').eq('project_id',op.project.id).eq('id',id).single();if(error)throw error;assertContext(op);
+    let record=loaded; // 冲突后选择“保留我的修改”时换成现在的记录，作为新的核对基准
     if(fromAssistant){
       if(!fromAssistant.stillCurrent())return;
       fromAssistant.guard();
@@ -2816,28 +2817,76 @@ async function openRecordEditor(table,id,fromAssistant=null){
     }
     if(table==='labs_long'&&!record.lab_test_code)return toast('此记录使用旧自定义化验格式。请先联系负责人确认目录映射，不能按标准化化验直接覆盖。');
     const overlay=document.createElement('div');overlay.dataset.registryModal='editor';overlay.style.cssText='position:fixed;inset:0;background:#102d46bb;z-index:9000;display:grid;place-items:center;padding:16px';
-    const original={...record};
-    if(table==='patients_baseline')original.baseline_upcr=baselineEditorValue(record,'baseline_upcr');
-    const storedHint=table==='patients_baseline'
-      ?`<p class="muted small">当前保存值：血肌酐 ${record.baseline_scr==null?'空':escapeHtml(record.baseline_scr)+' μmol/L'}；尿蛋白肌酐比 ${record.baseline_upcr==null?'空':escapeHtml(record.baseline_upcr)+' mg/g'}${record.baseline_upcr_raw!=null?`（原始化验值 ${escapeHtml(record.baseline_upcr_raw)} ${escapeHtml(record.baseline_upcr_original_unit||'')}）`:''}。性别用于计算 eGFR，未填时请补上。</p>`
+    const openedValues=r=>{const o={...r};if(table==='patients_baseline')o.baseline_upcr=baselineEditorValue(r,'baseline_upcr');return o;};
+    let original=openedValues(record);
+    const storedHintHtml=record=>table==='patients_baseline'
+      ?`<p class="muted small" id="editStoredHint">当前保存值：血肌酐 ${record.baseline_scr==null?'空':escapeHtml(record.baseline_scr)+' μmol/L'}；尿蛋白肌酐比 ${record.baseline_upcr==null?'空':escapeHtml(record.baseline_upcr)+' mg/g'}${record.baseline_upcr_raw!=null?`（原始化验值 ${escapeHtml(record.baseline_upcr_raw)} ${escapeHtml(record.baseline_upcr_original_unit||'')}）`:''}。性别用于计算 eGFR，未填时请补上。</p>`
       :'';
+    const storedHint=storedHintHtml(record);
     overlay.innerHTML=`<section role="dialog" aria-modal="true" aria-labelledby="editTitle" style="background:white;color:#102d46;padding:24px;border-radius:16px;max-width:760px;width:100%;max-height:90vh;overflow:auto"><h2 id="editTitle">核对并更正 · ${escapeHtml(record.patient_code)}</h2><p>${escapeHtml(op.project.name)} · ${escapeHtml(({patients_baseline:'基线记录',visits_long:'随访记录',labs_long:'化验记录'})[table]||'记录')}。研究编号不能修改；更正原因与修改前后的值都会留痕。${table==='patients_baseline'?'知情同意与随访状态不在此处更正，请在看板中该患者的“研究状态”里修改。':''}</p>${storedHint}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">${EDIT_FIELDS[table].map(editorControlHtml).join('')}</div>${table==='patients_baseline'?`<label for="edit_upcr_unit">基线尿蛋白肌酐比的原始单位（历史未确认的记录请按原始报告核对）</label><select id="edit_upcr_unit"><option value="">未确认</option><option value="mg/g" ${record.baseline_upcr_original_unit==='mg/g'?'selected':''}>mg/g</option><option value="g/g" ${record.baseline_upcr_original_unit==='g/g'?'selected':''}>g/g</option></select>`:''}<label for="editReason">更正原因（必填，3–500 字，不含身份信息）</label><textarea id="editReason" maxlength="500" placeholder="说明原始资料依据及更正原因"></textarea><div id="editFeedback" role="status"></div><div class="btnbar"><button class="btn primary" id="editSave">核对变更并保存</button><button class="btn" id="editCancel">取消</button></div></section>`;
     document.body.appendChild(overlay);
     for(const key of EDIT_FIELDS[table]){const input=qs('#edit_'+key,overlay);if(input)input.value=String(baselineEditorValue(record,key)??'');}
     qs('#editCancel',overlay).addEventListener('click',()=>overlay.remove());
-    function showConflict(message){
+    // 他人已修改：保留表单里的填写，列出“你打开时 / 现在 / 你的填写”、最后修改人与最近的修改记录，由使用者选择下一步。
+    const editorInputs=()=>qsa('[data-field]',overlay);
+    const editedKeys=()=>editorInputs().filter(input=>input.value!==String(original[input.dataset.field]??'').replace(/\r\n?/g,'\n')).map(input=>input.dataset.field);
+    const unitSelect=()=>qs('#edit_upcr_unit',overlay);
+    function reopenFresh(){
+      if(!currentContext(op)||!overlay.isConnected)return;
+      overlay.remove();
+      void openRecordEditor(table,id);
+    }
+    async function showConflict(message,fresh=null){
       const node=qs('#editFeedback',overlay);
-      node.style.cssText='background:#fff5e6;border:1px solid #f1d5a4;border-radius:10px;padding:12px;color:#774008;line-height:1.6;margin-top:10px';
-      node.textContent=message+' 重读将放弃本次草稿，请对照新值后再决定是否更正。';
-      const reread=document.createElement('button');
-      reread.type='button';reread.className='btn';reread.id='editReload';reread.textContent='重读这条记录';
-      reread.style.cssText='display:block;margin-top:8px;min-height:42px';
-      reread.addEventListener('click',()=>{
+      node.className='fu-conflict';node.removeAttribute('style');
+      node.textContent=message+' 你的填写仍保留在上方，没有丢失。正在读取现在的记录…';
+      if(!fresh){
+        try{const {data,error}=await sb.from(table).select('*').eq('project_id',op.project.id).eq('id',id).maybeSingle();if(!error)fresh=data;}catch{/* 读取失败时只给出重新打开的选项 */}
+      }
+      if(!currentContext(op)||!overlay.isConnected)return;
+      if(!fresh||fresh.id!==id||fresh.project_id!==op.project.id){
+        node.textContent=message+' 现在读不到这条记录（可能已被删除、撤销导入，或网络中断）。你的填写仍保留在上方；可以先抄下，再关闭后重新查看。';
+        const reread=document.createElement('button');
+        reread.type='button';reread.className='btn';reread.id='editReload';reread.textContent='放弃填写，重新打开这条记录';
+        reread.addEventListener('click',reopenFresh);
+        node.append(reread);reread.focus();
+        return;
+      }
+      let history=[];
+      try{const {data}=await sb.rpc('get_field_audit',{p_table_name:table,p_record_id:id});history=(Array.isArray(data)?data:[]).filter(r=>EDIT_FIELDS[table].includes(r.field_name)||String(r.field_name).startsWith('baseline_upcr')).slice(0,8);}catch{/* 修改记录读取失败时仍显示现在的值 */}
+      const actor=await describeActors(op,[fresh.updated_by,...history.map(r=>r.changed_by)]);
+      if(!currentContext(op)||!overlay.isConnected)return;
+      const now=openedValues(fresh),edited=editedKeys();
+      const show=v=>v==null||v===''?'空':String(v);
+      const keys=EDIT_FIELDS[table].filter(k=>String(original[k]??'')!==String(now[k]??'')||edited.includes(k));
+      const unitChanged=table==='patients_baseline'&&(record.baseline_upcr_original_unit||'')!==(fresh.baseline_upcr_original_unit||'');
+      const rows=keys.map(k=>{
+        const theirs=String(original[k]??'')!==String(now[k]??''),mine=edited.includes(k);
+        const draft=qs('#edit_'+k,overlay)?.value;
+        return `<tr${theirs?' class="fu-conflict-changed"':''}><th scope="row">${escapeHtml(EDIT_LABELS[k]||k)}</th><td>${escapeHtml(show(original[k]))}</td><td>${escapeHtml(show(now[k]))}${theirs?' <strong>已被修改</strong>':''}</td><td>${mine?escapeHtml(show(draft))+(theirs?' <strong>双方都改了，请核对</strong>':''):'<span class="muted">未改</span>'}</td></tr>`;
+      }).join('')+(unitChanged?`<tr class="fu-conflict-changed"><th scope="row">尿蛋白肌酐比原始单位</th><td>${escapeHtml(show(record.baseline_upcr_original_unit))}</td><td>${escapeHtml(show(fresh.baseline_upcr_original_unit))} <strong>已被修改</strong></td><td>${escapeHtml(show(unitSelect()?.value))}</td></tr>`:'');
+      const label=k=>EDIT_LABELS[k]||k;
+      node.innerHTML=`<p><strong>${escapeHtml(message)}</strong>你的填写仍保留在上方，没有丢失。</p>
+<p>最后修改：${fresh.updated_by?actor(fresh.updated_by):'<span class="muted">未记录</span>'} <span class="muted">${escapeHtml(fresh.updated_at?formatLocalDateTime(fresh.updated_at):'')}</span></p>
+${rows?`<div class="fu-table-wrap"><table class="table"><thead><tr><th>项目</th><th>你打开时</th><th>现在</th><th>你的填写</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p>表单中的各项与现在的记录一致（可能只是记录版本更新了）。</p>'}
+${history.length?`<p>最近的修改记录：</p><ul>${history.map(r=>`<li>${escapeHtml(formatLocalDateTime(r.changed_at))} · ${actor(r.changed_by)} · ${escapeHtml(label(r.field_name))}：${escapeHtml(show(r.old_value))} → ${escapeHtml(show(r.new_value))}${r.change_reason?` · 原因：${escapeHtml(r.change_reason)}`:''}</li>`).join('')}</ul>`:''}
+<p>请选择下一步：</p>
+<div class="btnbar"><button type="button" class="btn" id="editUseCurrent">以现在的记录为准，放弃我的修改</button><button type="button" class="btn primary" id="editRebase">保留我的修改，其余按现在的记录</button></div>`;
+      qs('#editUseCurrent',node).addEventListener('click',reopenFresh);
+      qs('#editRebase',node).addEventListener('click',()=>{
         if(!currentContext(op)||!overlay.isConnected)return;
-        overlay.remove();
-        void openRecordEditor(table,id);
+        // 以现在的记录为新的基准：改过的项目保留填写，没改过的换成现在的值（不会把他人刚改的值改回去）；再次保存时按现在的版本核对。
+        const keep=editedKeys(),unit=unitSelect(),keepUnit=unit&&unit.value!==(record.baseline_upcr_original_unit||'');
+        for(const input of editorInputs())if(!keep.includes(input.dataset.field))input.value=String(baselineEditorValue(fresh,input.dataset.field)??'');
+        if(unit&&!keepUnit)unit.value=fresh.baseline_upcr_original_unit||'';
+        record=fresh;original=openedValues(fresh);
+        const hint=qs('#editStoredHint',overlay);if(hint)hint.outerHTML=storedHintHtml(fresh);
+        delete qs('#editSave',overlay).dataset.blocked;qs('#editSave',overlay).disabled=false;
+        node.className='';node.style.cssText='background:#eef6ff;border:1px solid #bfdbfe;border-radius:10px;padding:12px;color:#1e3a5f;line-height:1.6;margin-top:10px';
+        node.textContent=keep.length?`已按现在的记录重新核对：你改过的 ${keep.map(label).join('、')} 保留填写，其余项目已换成现在的值。请确认后再点“核对变更并保存”。`:'已换成现在的记录。你没有改动任何项目；如仍需更正，请修改后再保存。';
+        qs('#editSave',overlay).focus();
       });
-      node.append(reread);reread.focus();
+      qs('#editRebase',node).focus();
     }
     qs('#editSave',overlay).addEventListener('click',async()=>{
       const btn=qs('#editSave',overlay),feedback=qs('#editFeedback',overlay);
@@ -2845,7 +2894,7 @@ async function openRecordEditor(table,id,fromAssistant=null){
       const cancel=qs('#editCancel',overlay);
       let sent=false,acknowledged=false;
       try{
-        setBusy(btn,true);feedback.textContent='';
+        setBusy(btn,true);feedback.textContent='';feedback.className='';feedback.removeAttribute('style');
         assertContext(op);const reason=qs('#editReason',overlay).value.trim();
         const reasonProblem=correctionReasonError(reason);if(reasonProblem){qs('#editReason',overlay).focus();throw new Error(reasonProblem);}
         const changes={};
@@ -2886,15 +2935,21 @@ async function openRecordEditor(table,id,fromAssistant=null){
           }
           assertContext(op);
           if(!canProject('can_write')){btn.dataset.blocked='1';throw Error('当前角色无法更正。')}
-          const {data:fresh,error:readError}=await sb.from(table).select('*').eq('project_id',op.project.id).eq('id',id).single();
+          const {data:fresh,error:readError}=await sb.from(table).select('*').eq('project_id',op.project.id).eq('id',id).maybeSingle();
           assertContext(op);
           if(!overlay.isConnected)return false;
           if(!canProject('can_write')){btn.dataset.blocked='1';throw Error('当前角色无法更正。')}
           const fields=['id','project_id','patient_code','updated_at',...EDIT_FIELDS[table]];
           if(table==='patients_baseline')fields.push('baseline_upcr_unit','baseline_upcr_original_unit','baseline_upcr_raw');
-          if(readError||!fresh||fresh.id!==id||fresh.project_id!==op.project.id||fields.some(k=>record[k]!==fresh[k])){
+          // 三种情况分开说明：读不到（网络或权限，可重试）、记录已不存在、记录已被修改（显示谁改了什么）。
+          if(readError){feedback.textContent='未保存：暂时无法读取原记录核实（网络或登录状态问题），本次没有修改。你的填写仍保留，请稍后再点保存。';return false;}
+          if(!fresh||fresh.id!==id||fresh.project_id!==op.project.id){
             btn.dataset.blocked='1';qc13?.invalidate();
-            showConflict('未保存：原记录已变化或无法核实。');return false;
+            showConflict('未保存：这条记录已不存在（可能已被删除或撤销导入）。');return false;
+          }
+          if(fields.some(k=>record[k]!==fresh[k])){
+            btn.dataset.blocked='1';qc13?.invalidate();
+            showConflict('未保存：你打开后，这条记录已被其他成员或页面修改。',fresh);return false;
           }
           if(!record.updated_at){
             btn.dataset.blocked='1';qc13?.invalidate();
@@ -2906,7 +2961,7 @@ async function openRecordEditor(table,id,fromAssistant=null){
           assertContext(op);
           if(error&&['stale_registry_record','record_version_required'].includes(error.message)){
             sent=false;btn.dataset.blocked='1';qc13?.invalidate();
-            if(error.message==='stale_registry_record')showConflict('未保存：其他成员或页面已修改记录。');
+            if(error.message==='stale_registry_record')showConflict('未保存：保存的同时，这条记录已被其他成员或页面修改。');
             else feedback.textContent='未保存：记录版本不完整，请刷新工作台后重新核对。';
             return false;
           }
@@ -3870,6 +3925,13 @@ function syncImportType(){
   closeImportHelp();resetImportUi();
 }
 let importEpoch=0;
+/** 预览时锁定的基线版本与现在不同（被修改或删除）的研究编号；读取失败时返回 null。 */
+async function changedSincePreview(batch){
+  try{
+    const now=await versionsAtPreview(batch.op,batch.results);
+    return [...batch.versions].filter(([code,version])=>now.get(code)!==version).map(([code])=>code);
+  }catch{return null;}
+}
 async function versionsAtPreview(op,results){
   const wanted=new Set(results.map(x=>x.data.patient_code));
   if(wanted.size!==results.length)throw Error('同批基线中研究编号重复，请逐条核实后再预览。');
@@ -4028,10 +4090,16 @@ async function confirmImport(){
     const {data,error}=await sb.rpc('import_registry_rows',{p_project_id:batch.op.project.id,p_kind:batch.type,p_rows:versionedImportRows(batch),p_batch_id:batch.batchId});
     if(error&&/stale_registry_record|record_version_required/.test(error.message||'')){
       if(currentContext(batch.op)&&_importParsed===batch){
+        const stale=/stale_registry_record/.test(error.message||'');
+        // 数据库不说明是哪一行：按预览时锁定的版本重新读取一次，列出预览后被修改或删除的研究编号。
+        const codes=stale?await changedSincePreview(batch):null;
+        if(!currentContext(batch.op)||_importParsed!==batch)return;
         clearImportPreview();qc13?.invalidate();
         el.importProgress.style.display='block';
-        el.importProgress.textContent='未导入：原基线已变化或版本不完整。本批没有写入，请先核对最新记录，再重新选择文件。';
-        toast('基线已变化，请重新预览');
+        el.importProgress.textContent=!stale?'未导入：页面版本较旧或基线版本信息不完整。本批没有写入，请刷新页面后重新选择文件预览。'
+          :codes?.length?`未导入：预览后，${codes.length} 位患者的基线已被其他成员或页面修改或删除：${codes.slice(0,20).join('、')}${codes.length>20?` 等（共 ${codes.length} 位）`:''}。本批没有写入任何一行。请在看板中核对这些患者的最新记录（可在“修改记录”中查看是谁改的），再重新选择文件预览。`
+          :'未导入：预览后有患者的基线已被其他成员或页面修改，但未能确定是哪几位。本批没有写入任何一行，请重新选择文件预览。';
+        toast('基线已变化，本批未导入，请重新预览');
       }
       return;
     }
